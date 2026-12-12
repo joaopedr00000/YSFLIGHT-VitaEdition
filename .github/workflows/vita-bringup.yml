@@ -23,7 +23,15 @@ jobs:
       - name: Original executable command-line smoke test
         run: |
           cd build-host/main
-          timeout 30s xvfb-run -a ./ysflight64_gl1 -help
+          set +e
+          timeout 30s xvfb-run -a ./ysflight64_gl1 -help > help.log 2>&1
+          status=$?
+          set -e
+          cat help.log
+          # Upstream RecognizeCommandParameter returns YSERR for -help; main exits 1.
+          test "$status" = 1
+          grep -F 'YSFLIGHT Command Parameters.' help.log
+          grep -F 'VERSION 20181124' help.log
   vita-controller:
     runs-on: ubuntu-24.04
     steps:
