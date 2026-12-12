@@ -17,4 +17,7 @@ Experimental branch. Original simulator and runtime remain intact. No playable V
 4. Configure cross-build of the actual ysflight32_gl1 target, package the original runtime and license, then test menu and flight in Vita3K and on hardware.
 5. Profile at 960x544, target 30 FPS minimum and 60 if feasible, stock clocks. Only then consider workload splitting and optional CapUnlocker.
 
-No emulator or physical test has been performed. The SDK container uses a floating tag; pin its digest after first successful CI. Retain upstream copyright notices.
+No emulator or physical test has been performed. The SDK container is pinned to the digest from the successful controller link probe. Retain upstream copyright notices.
+
+## B002
+The B001 controller ARM link succeeded; the Linux GL1 build failed at fsfontrenderergl.cpp because the current public library exposes a legacy non-const pointer signature. Use its font-selection helper instead. Add a pinned vitaGL API inventory and an Xvfb command-line smoke test of the original Linux executable. These do not constitute a Vita run. GL bitmap/raster functions are not available directly in the pinned vitaGL header and require a real replacement, not no-op stubs.

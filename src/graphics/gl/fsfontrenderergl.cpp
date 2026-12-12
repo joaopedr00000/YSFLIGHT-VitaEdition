@@ -27,7 +27,8 @@ YSRESULT FsDirectFixedFontRenderer::RequestDefaultFontWithPixelHeight(unsigned i
 	fontPtr=YsGlSelectFontBitmapPointerByHeight(&fontWid,&fontHei,fontHeight);
 	if(NULL!=fontPtr)
 	{
-		YsGlMakeFontBitmapDisplayList(FS_GL_FONT_BITMAP_BASE,fontPtr,fontWid,fontHei);
+		// The upstream helper handles the pinned library's legacy C signature.
+		YsGlSelectAndUseFontBitmapByHeight(&fontWid,&fontHei,FS_GL_FONT_BITMAP_BASE,fontHeight);
 		return YSOK;
 	}
 	return YSERR;

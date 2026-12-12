@@ -13,13 +13,17 @@ jobs:
       - name: Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libglu1-mesa-dev mesa-common-dev libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libfontconfig1-dev python-is-python3
+          sudo apt-get install -y libglu1-mesa-dev mesa-common-dev libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libfontconfig1-dev python-is-python3 xvfb xauth
           git clone https://github.com/captainys/public.git public
           git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
       - name: Build original simulator
         run: |
           cmake -S src -B build-host -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
-          cmake --build build-host --target ysflight64_gl1 --parallel 2
+          cmake --build build-host --target ysflight64_gl1 --parallel 4
+      - name: Original executable command-line smoke test
+        run: |
+          cd build-host/main
+          timeout 30s xvfb-run -a ./ysflight64_gl1 -help
   vita-controller:
     runs-on: ubuntu-24.04
     steps:
@@ -27,7 +31,7 @@ jobs:
       - name: Cross-compile and link original joystick API
         run: |
           mkdir -p build-vita
-          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk:latest sh -ec '
+          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de sh -ec '
             arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Isrc/ysjoystick/src src/ysjoystick/src/vita/ysjoyreader.cpp src/ysjoystick/src/ysjoyreadercommon.cpp vita/controller_link_probe.cpp -o build-vita/controller-probe.elf -lSceCtrl_stub -lSceIofilemgr_stub
             arm-vita-eabi-readelf -h build-vita/controller-probe.elf
           '
@@ -35,4 +39,21 @@ jobs:
         with:
           name: vita-controller-link-probe-NOT-GAME
           path: build-vita/controller-probe.elf
+          if-no-files-found: error
+
+  vitagl-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned dependencies
+        run: |
+          git clone https://github.com/captainys/public.git public
+          git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
+          git clone https://github.com/Rinnegatamante/vitaGL.git build-vitagl
+          git -C build-vitagl checkout --detach a226645aa83088ec6824b3e2c695c9bdf5b51217
+          python3 vita/audit_gl.py . build-vitagl/source/vitaGL.h gl-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitaGL-api-inventory
+          path: gl-audit.json
           if-no-files-found: error
