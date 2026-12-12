@@ -52,6 +52,13 @@ jobs:
           git clone https://github.com/Rinnegatamante/vitaGL.git build-vitagl
           git -C build-vitagl checkout --detach a226645aa83088ec6824b3e2c695c9bdf5b51217
           python3 vita/audit_gl.py . build-vitagl/source/vitaGL.h gl-audit.json
+      - name: Cross-compile native window backend against actual vitaGL headers
+        run: |
+          mkdir -p build-vita
+          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de sh -ec '
+            arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Ipublic/src/fssimplewindow/src -Ibuild-vitagl/source -c vita/fssimplewindow_vita.cpp -o build-vita/fssimplewindow_vita.o
+            arm-vita-eabi-readelf -h build-vita/fssimplewindow_vita.o
+          '
       - uses: actions/upload-artifact@v4
         with:
           name: vitaGL-api-inventory
