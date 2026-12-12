@@ -1,7 +1,7 @@
 // PS Vita controller backend for the original YsJoyReader interface.
 #include "../ysjoyreader.h"
 #include <psp2/ctrl.h>
-#include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
 #include <cstring>
 #include <cstdio>
 
