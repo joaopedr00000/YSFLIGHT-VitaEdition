@@ -15,7 +15,11 @@ endif()
 
 
 
-if(MSVC)
+if(VITA OR CMAKE_SYSTEM_NAME STREQUAL "Vita")
+	set(platform_SRCS vita/ysjoyreader.cpp)
+	set(platform_HEADERS)
+	list(APPEND LIB_DEPENDENCY SceCtrl_stub SceIofilemgr_stub)
+elseif(MSVC)
 	set(platform_SRCS windows/ysjoyreader.cpp)
 	include_directories(windows)
 	set(platform_HEADERS )

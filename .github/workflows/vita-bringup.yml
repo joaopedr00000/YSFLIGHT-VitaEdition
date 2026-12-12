@@ -1,0 +1,38 @@
+name: Vita bring-up laboratory
+on:
+  push:
+    branches: ['vita/bringup']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  original-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglu1-mesa-dev mesa-common-dev libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libfontconfig1-dev python-is-python3
+          git clone https://github.com/captainys/public.git public
+          git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
+      - name: Build original simulator
+        run: |
+          cmake -S src -B build-host -DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build-host --target ysflight64_gl1 --parallel 2
+  vita-controller:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross-compile and link original joystick API
+        run: |
+          mkdir -p build-vita
+          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk:latest sh -ec '
+            arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Isrc/ysjoystick/src src/ysjoystick/src/vita/ysjoyreader.cpp src/ysjoystick/src/ysjoyreadercommon.cpp vita/controller_link_probe.cpp -o build-vita/controller-probe.elf -lSceCtrl_stub -lSceIofilemgr_stub
+            arm-vita-eabi-readelf -h build-vita/controller-probe.elf
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vita-controller-link-probe-NOT-GAME
+          path: build-vita/controller-probe.elf
+          if-no-files-found: error
