@@ -12030,6 +12030,13 @@ void FsSimulation::ViewingControl(FSBUTTONFUNCTION fnc,FSUSERCONTROL userControl
 			{
 				mainWindowViewmode=FSPLAYERPLANEFROMSIDE;
 			}
+#ifdef YSFLIGHT_VITA_NATIVE
+            else if(mainWindowViewmode==FSPLAYERPLANEFROMSIDE)
+            {
+                mainWindowViewmode=FSCOCKPITVIEW;
+                mainWindowAdditionalAirplaneViewId=0;
+            }
+#endif
 			else
 			{
 				mainWindowViewmode=FSOUTSIDEPLAYERPLANE;

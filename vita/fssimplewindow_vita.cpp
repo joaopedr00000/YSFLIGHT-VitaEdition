@@ -31,6 +31,7 @@ constexpr int W=960,H=544;
 bool open=false,initialized=false,exposure=false,visible=true,polling=false;
 int mx=W/2,my=H/2,lb=0;
 unsigned buttons=0;
+bool flightInput=false;
 long long previous=0;
 unsigned long long presented=0;
 std::deque<int> keys,chars;
@@ -98,14 +99,15 @@ void FsPushKey(int key){if(key>0 && key<FSKEY_NUM_KEYCODE) enqueue(keys,key);}
 void FsPushChar(int c){if(c>0) enqueue(chars,c);}
 int FsInkey(){return pop(keys,0);}
 int FsInkeyChar(){return pop(chars,0);}
-int FsGetKeyState(int key){for(const auto &m:map) if(m.key==key) return !!(buttons&m.button);return 0;}
+void YsVitaSetFlightInput(bool active){if(flightInput!=active){flightInput=active;keys.clear();}}
+int FsGetKeyState(int key){for(const auto &m:map) if(m.key==key && (!flightInput || m.button==SCE_CTRL_START)) return !!(buttons&m.button);return 0;}
 void FsPollDevice()
 {
     if(polling || !open) return;
     polling=true;
     SceCtrlData pad={};
     unsigned next=sceCtrlPeekBufferPositive(0,&pad,1)>0?pad.buttons:0;
-    for(const auto &m:map) if((next&m.button) && !(buttons&m.button)) FsPushKey(m.key);
+    for(const auto &m:map) if((!flightInput || m.button==SCE_CTRL_START) && (next&m.button) && !(buttons&m.button)) FsPushKey(m.key);
     buttons=next;
     SceTouchData data={};
     const int oldX=mx,oldY=my,oldLb=lb;

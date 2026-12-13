@@ -1865,6 +1865,10 @@ YSBOOL FsRunLoop::RunOneStep(void)
 	{
 		YSBOOL res=YSFALSE;
 		const RUNMODE prevRunMode=runModeStack.GetEnd().runMode;
+#ifdef YSFLIGHT_VITA_NATIVE
+        extern void YsVitaSetFlightInput(bool);
+        YsVitaSetFlightInput((prevRunMode==YSRUNMODE_FLY_REGULAR || prevRunMode==YSRUNMODE_FLY_CLIENTMODE || prevRunMode==YSRUNMODE_FLY_SERVERMODE) && simState==FsSimulation::FSSIMSTATE_RUNNING);
+#endif
 
 #ifdef CRASHINVESTIGATION
 	printf("%s %d\n",__FUNCTION__,__LINE__);

@@ -7,7 +7,8 @@
 
 namespace {
 const unsigned masks[]={SCE_CTRL_CROSS,SCE_CTRL_CIRCLE,SCE_CTRL_SQUARE,SCE_CTRL_TRIANGLE,
-    SCE_CTRL_LTRIGGER,SCE_CTRL_RTRIGGER,SCE_CTRL_START,SCE_CTRL_SELECT};
+    SCE_CTRL_LTRIGGER,SCE_CTRL_RTRIGGER,SCE_CTRL_START,SCE_CTRL_SELECT,
+    SCE_CTRL_UP,SCE_CTRL_DOWN,SCE_CTRL_RIGHT,SCE_CTRL_LEFT};
 int axisValue(unsigned raw)
 {
     // Map 8-bit sticks to the original calibration range, with center dead zone.

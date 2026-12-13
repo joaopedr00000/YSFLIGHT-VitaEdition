@@ -181,7 +181,11 @@ YSRESULT FsFlightControl::ProcessButtonFunction(const double &/*cTime*/,FsExiste
 		return YSOK;
 	case FSBTF_THROTTLEMAX:                   //  Throttle Max
 		ctlThrottle=1.0;
+#ifdef YSFLIGHT_VITA_NATIVE
+        ctlAb=hasAb;
+#else
 		ctlAb=YSTRUE;
+#endif
 		return YSOK;
 	case FSBTF_THROTTLEIDLE:                  //  Throttle Min (Idle)
 		ctlThrottle=0.0;
@@ -1651,6 +1655,25 @@ void FsControlAssignment::SetDefaultGamePad(int primaryJoyId)
 	AddAxisAssignment(FsMouseJoyId,0,FSAXF_TURRETH,YSFALSE);
 	AddAxisAssignment(FsMouseJoyId,1,FSAXF_TURRETP,YSFALSE);
 
+#ifdef YSFLIGHT_VITA_NATIVE
+    // Vita reader already applies a centered, linear hardware dead zone.
+    // Numeric flap extension is the original FLAPDOWN (not FLAPUP).
+    AddTriggerAssignment(primaryJoyId,0,FSBTF_THROTTLEMAX);
+    AddTriggerAssignment(primaryJoyId,1,FSBTF_THROTTLEIDLE);
+    AddTriggerAssignment(primaryJoyId,2,FSBTF_BRAKEHOLD);
+    AddTriggerAssignment(primaryJoyId,3,FSBTF_OUTSIDEPLAYERVIEW);
+    AddTriggerAssignment(primaryJoyId,4,FSBTF_SELECTWEAPON);
+    AddTriggerAssignment(primaryJoyId,5,FSBTF_FIREWEAPON);
+    AddTriggerAssignment(primaryJoyId,7,FSBTF_PAUSE);
+    AddTriggerAssignment(primaryJoyId,8,FSBTF_FLAPDOWN);
+    AddTriggerAssignment(primaryJoyId,9,FSBTF_FLAPUP);
+    AddTriggerAssignment(primaryJoyId,10,FSBTF_LANDINGGEAR);
+    AddTriggerAssignment(primaryJoyId,11,FSBTF_TOGGLELIGHT);
+    deadZoneElevator=0.0;
+    deadZoneAileron=0.0;
+    deadZoneRudder=0.0;
+    usePovHatSwitch=YSFALSE;
+#else
 	AddTriggerAssignment(primaryJoyId,0,FSBTF_FIREWEAPON);
 	AddTriggerAssignment(primaryJoyId,1,FSBTF_SELECTWEAPON);
 	AddTriggerAssignment(primaryJoyId,2,FSBTF_RADAR);
@@ -1665,6 +1688,7 @@ void FsControlAssignment::SetDefaultGamePad(int primaryJoyId)
 	deadZoneAileron=0.03;
 	deadZoneRudder=0.03;
 	usePovHatSwitch=YSTRUE;
+#endif
 }
 
 void FsControlAssignment::SetDefaultMouseAsStick(void)

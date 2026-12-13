@@ -420,7 +420,12 @@ const wchar_t *FsGetControlAssignFile(void)
 	if(fn.Strlen()==0)
 	{
 		fn.Set(FsGetUserYsflightConfigDir());
-		fn.Append(L"/ctlassign.cfg");
+		#ifdef YSFLIGHT_VITA_NATIVE
+        // New versioned profile: leave old PC-style assignments untouched.
+        fn.Append(L"/ctlassign-vita-flight-v2.cfg");
+#else
+        fn.Append(L"/ctlassign.cfg");
+#endif
 	}
 	return fn;
 }
