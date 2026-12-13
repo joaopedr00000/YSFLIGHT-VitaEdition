@@ -8,7 +8,7 @@ font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 assert (build/"eboot.bin").stat().st_size>100000
 assert (root/"runtime/misc/aim9.srf").is_file()
 assert (root/"runtime/mission/Honolulu-Scenic.yfs").is_file()
-vpk=dist/"YSFLIGHT-Vita-B015-internal.vpk"
+vpk=dist/"YSFLIGHT-Vita-B016-internal.vpk"
 with zipfile.ZipFile(vpk,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.write(build/"eboot.bin","eboot.bin")
     z.write(build/"param.sfo","sce_sys/param.sfo")

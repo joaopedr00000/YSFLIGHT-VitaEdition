@@ -22,6 +22,7 @@
 #include <condition_variable>
 #include <exception>
 extern unsigned long long YsVitaPresentedFrames();
+extern void YsVitaMemoryReport(const char*,bool);
 extern "C" unsigned long long YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices();
 class FsRunLoop;
 namespace {
@@ -108,6 +109,8 @@ void VitaLabDraw(FsRunLoop *run){
     const auto now=FsSubSecondTimer();
     if(frames==lastFrames || now-lastMs<1000 || !run)return;
     lastFrames=frames;lastMs=now;
+    static long long lastMemory=-10000;
+    if(now-lastMemory>=10000){lastMemory=now;YsVitaMemoryReport("runtime",true);}
     if(auto f=std::fopen(labLog,"a")){
         const auto mode=run->GetCurrentRunMode();
         if(mode==FsRunLoop::YSRUNMODE_MENU)

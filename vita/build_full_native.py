@@ -121,7 +121,7 @@ if run(["arm-vita-eabi-readelf","-h",elf],out/"native-elf.txt"):sys.exit(1)
 assert "ARM" in (out/"native-elf.txt").read_text()
 if run(["arm-vita-eabi-nm","--defined-only",elf],out/"native-symbols.log"):sys.exit(1)
 symbols={line.split()[-1] for line in (out/"native-symbols.log").read_text().splitlines() if line.split()}
-required={"pthread_create","pthread_join","pthread_cancel","pthread_once"}
+required={"pthread_create","pthread_join","pthread_cancel","pthread_once","_newlib_heap_size_user"}
 assert required<=symbols, f"missing native pthread symbols: {required-symbols}"
 print("NATIVE PTHREAD LINK PASS",sorted(required),flush=True)
 print("FULL ORIGINAL NATIVE ELF LINK PASS",flush=True)
