@@ -1,3 +1,6 @@
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "vita_diagnostics.h"
+#endif
 #define FSSIMPLEWINDOW_DONT_INCLUDE_OPENGL_HEADERS
 #include <fssimplewindow.h>
 
@@ -2599,9 +2602,7 @@ void FsCenterJoystick::RunOneStep(void)
             if(now-vitaNeutralSince>=500){
                 waitStart=time(NULL);
                 state=WAITING_FOR_RELEASE;
-                if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
-                    std::fprintf(f,"VITA_CENTER_NEUTRAL_PASS\n");std::fclose(f);
-                }
+                VitaDiagnostics::Log("VITA_CENTER_NEUTRAL_PASS\n");
                 return;
             }
         }else vitaNeutralSince=-1;

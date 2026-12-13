@@ -1,3 +1,6 @@
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "vita_diagnostics.h"
+#endif
 #include <ysclass.h>
 #include <ysunitconv.h>
 #include <ysport.h>
@@ -6,7 +9,7 @@
 #ifdef YSFLIGHT_VITA_NATIVE
 #include <cstdio>
 #include <array>
-namespace { void VitaSimTrace(const char *tag,double value){if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){std::fprintf(f,"SIM_PHASE %s value=%.6f\n",tag,value);std::fclose(f);}} }
+namespace { void VitaSimTrace(const char *tag,double value){VitaDiagnostics::Log("SIM_PHASE %s value=%.6f\n",tag,value);} }
 #endif
 
 #include <ysglparticlemanager.h>
@@ -11127,6 +11130,9 @@ void FsSimulation::UpdateViewpointAccordingToPlayerAirplane(const double &distan
 
 void FsSimulation::AirplaneCrash(FsAirplane *crashedPlane,FSDIEDOF diedOf,int collType)
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+    VitaDiagnostics::Log("COLLISION time=%.6f reason=%d type=%d player=%d\n",currentTime,(int)diedOf,collType,(int)(crashedPlane==GetPlayerAirplane()));
+#endif
 	YSSCNAREATYPE areaType;
 	if(collType==0 || collType==1)
 	{

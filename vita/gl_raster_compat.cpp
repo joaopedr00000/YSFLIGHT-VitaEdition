@@ -72,13 +72,10 @@ void rect(float x,float y,float w,float h){
     glVertex3f(x,y,z);glVertex3f(x+w,y,z);glVertex3f(x+w,y+h,z);
     glVertex3f(x,y,z);glVertex3f(x+w,y+h,z);glVertex3f(x,y+h,z);
 }
-void drawGlyph(const Glyph &g){
+void emitGlyph(const Glyph &g){
     if(!raster.valid)return;
     if(g.w>0&&g.h>0&&!g.bits.empty()){
-        Screen state(false);
-        if(state.valid){
-            glColor4f(raster.col[0],raster.col[1],raster.col[2],raster.col[3]);
-            glBegin(GL_TRIANGLES);
+        {
             const int stride=(g.w+7)/8;
             for(int y=0;y<g.h;++y){
                 int x=0;
@@ -89,10 +86,15 @@ void drawGlyph(const Glyph &g){
                     if(x>a)rect(raster.x-g.xo+a,raster.y-g.yo+y,x-a,1);
                 }
             }
-            glEnd();
         }
     }
     raster.x+=g.xm;raster.y+=g.ym;
+}
+void drawGlyph(const Glyph &g){
+    if(!raster.valid)return;
+    Screen state(false);if(!state.valid)return;
+    glColor4f(raster.col[0],raster.col[1],raster.col[2],raster.col[3]);
+    glBegin(GL_TRIANGLES);emitGlyph(g);glEnd();
 }
 bool isVirtual(GLuint id){
     auto it=ranges.upper_bound(id);if(it==ranges.begin())return false;--it;
@@ -194,6 +196,20 @@ void __wrap_glCallLists(GLsizei n,GLenum type,const void *p){
     if(n<=0||!p)return;
     // Resolve offsets once here, including virtual glyphs; never call the
     // unsafe native glCallLists implementation, which bypasses this wrapper.
+    // The common font list path shares one screen setup per bounded chunk.
+    // Native/non-font list calls retain their original dispatch.
+    if(type==GL_UNSIGNED_BYTE && isVirtual(base) && raster.valid){
+        Screen state(false);if(!state.valid)return;
+        glColor4f(raster.col[0],raster.col[1],raster.col[2],raster.col[3]);
+        for(int i=0;i<n;++i){
+            const auto id=base+((const uint8_t*)p)[i];
+            auto it=glyphs.find(id);
+            if(it==glyphs.end())continue;
+            // One glyph per draw keeps legacy index counts bounded even for large fonts.
+            glBegin(GL_TRIANGLES);emitGlyph(it->second);glEnd();
+        }
+        return;
+    }
     for(int i=0;i<n;++i){
         int64_t offset=0;
         switch(type){

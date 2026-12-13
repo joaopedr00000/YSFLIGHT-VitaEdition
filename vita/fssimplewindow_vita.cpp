@@ -9,6 +9,7 @@
 #include <psp2/kernel/sysmem.h>
 #include <cstdio>
 #include <malloc.h>
+#include "vita_diagnostics.h"
 
 // Strong newlib override: memory reserved from the expanded USER_RW budget.
 extern "C" { unsigned int _newlib_heap_size_user = 192u*1024u*1024u; }
@@ -16,11 +17,8 @@ void YsVitaMemoryReport(const char *stage,bool graphics){
     SceKernelFreeMemorySizeInfo m={};m.size=sizeof(m);
     const int rc=sceKernelGetFreeMemorySize(&m);
     const auto h=mallinfo();
-    if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
-        std::fprintf(f,"MEMORY stage=%s rc=%d heap_budget=%u heap_used=%u heap_free=%u user_free=%u cdram_free=%u phycont_free=%u",stage,rc,_newlib_heap_size_user,(unsigned)h.uordblks,(unsigned)h.fordblks,(unsigned)m.size_user,(unsigned)m.size_cdram,(unsigned)m.size_phycont);
-        if(graphics)std::fprintf(f," vgl_ram_free=%u vgl_vram_free=%u",(unsigned)vglMemFree(VGL_MEM_RAM),(unsigned)vglMemFree(VGL_MEM_VRAM));
-        std::fputc('\n',f);std::fclose(f);
-    }
+    VitaDiagnostics::Log("MEMORY stage=%s rc=%d heap_budget=%u heap_used=%u heap_free=%u user_free=%u cdram_free=%u phycont_free=%u\n",stage,rc,_newlib_heap_size_user,(unsigned)h.uordblks,(unsigned)h.fordblks,(unsigned)m.size_user,(unsigned)m.size_cdram,(unsigned)m.size_phycont);
+    (void)graphics; // Previous VitaGL free counters were implausible; trust kernel pool counters only.
 }
 #include <unistd.h>
 #include <deque>
@@ -72,7 +70,7 @@ void FsOpenWindow(const FsOpenWindowOption &)
         YsVitaMemoryReport("before_vitagl",false);
         // vglInitExtended returns whether a resolution fallback occurred, not success.
         if(!fsOpenGLContextCreationCallBack || !fsOpenGLContextCreationCallBack(fsOpenGLContextCreationCallBackParam))
-            vglInitExtended(4*1024*1024,W,H,96*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
+            vglInitExtended(8*1024*1024,W,H,96*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
         YsVitaMemoryReport("after_vitagl",true);
         vglWaitVblankStart(GL_TRUE);
         sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);

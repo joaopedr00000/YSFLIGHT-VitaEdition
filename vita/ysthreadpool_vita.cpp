@@ -1,3 +1,4 @@
+#include "vita_diagnostics.h"
 /* ////////////////////////////////////////////////////////////
 
 File Name: ysthreadpool.cpp
@@ -69,10 +70,7 @@ struct Pool {
         for(auto &t:threads)if(t.joinable())t.join();
     }
     void log(const char *tag){
-        if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
-            std::fprintf(f,"%s lanes=%u batches=%llu main=%llu w1=%llu w2=%llu w3=%llu overlap=%u\n",tag,workers+1,batches,claims[0].load(),claims[1].load(),claims[2].load(),claims[3].load(),peak.load());
-            std::fclose(f);
-        }
+        VitaDiagnostics::Log("%s lanes=%u batches=%llu main=%llu w1=%llu w2=%llu w3=%llu overlap=%u\n",tag,workers+1,batches,claims[0].load(),claims[1].load(),claims[2].load(),claims[3].load(),peak.load());
     }
     void execute(unsigned id){
         for(;;){
@@ -95,10 +93,7 @@ struct Pool {
         const bool accepted=id<2 || (rc>=0 && actual==mask);
         {
             std::lock_guard<std::mutex> lock(m);
-            if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
-                std::fprintf(f,"POOL_AFFINITY lane=%u request=%x rc=%d actual=%x accepted=%d\n",id+1,mask,rc,actual,(int)accepted);
-                std::fclose(f);
-            }
+            VitaDiagnostics::Log("POOL_AFFINITY lane=%u request=%x rc=%d actual=%x accepted=%d\n",id+1,mask,rc,actual,(int)accepted);
             if(accepted)++workers;
             ready=true;
         }

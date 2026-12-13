@@ -1,3 +1,6 @@
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "vita_diagnostics.h"
+#endif
 #include <memory>
 
 #define FSSIMPLEWINDOW_DONT_INCLUDE_OPENGL_HEADERS
@@ -2110,10 +2113,7 @@ YSBOOL FsRunLoop::RunSimulationOneStep(void)
             static int previousState=-1;
             if(previousState!=(int)simState){
                 previousState=(int)simState;
-                if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
-                    std::fprintf(f,"SIM_STATE before=%d time=%.6f\n",previousState,world->GetSimulationTime());
-                    std::fclose(f);
-                }
+                VitaDiagnostics::Log("SIM_STATE before=%d time=%.6f\n",previousState,world->GetSimulationTime());
             }
         }
 #endif

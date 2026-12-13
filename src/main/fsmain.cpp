@@ -21,15 +21,15 @@
 #include <mutex>
 #include <condition_variable>
 #include <exception>
+#include "vita_diagnostics.h"
 extern unsigned long long YsVitaPresentedFrames();
 extern void YsVitaMemoryReport(const char*,bool);
 extern "C" unsigned long long YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices(),YsVitaVboBytes();
 class FsRunLoop;
 namespace {
-const char *labLog="ux0:data/YSFlightVita/native.log";
+
 void VitaLabStart(){
-    sceIoMkdir("ux0:data/YSFlightVita",0777);
-    if(auto f=std::fopen(labLog,"w")){std::fprintf(f,"YSFLIGHT ORIGINAL ARM START\n");std::fclose(f);}
+    VitaDiagnostics::Start();
     // Exercise real std::thread in the shipping ELF.
     try {
         std::mutex m;
@@ -48,9 +48,9 @@ void VitaLabStart(){
         }
         worker.join();
         if(value.load(std::memory_order_acquire)!=42) std::abort();
-        if(auto f=std::fopen(labLog,"a")){std::fprintf(f,"PTHREAD_RUNTIME_PASS create join mutex condition_variable\n");std::fclose(f);}
+        VitaDiagnostics::Log("PTHREAD_RUNTIME_PASS create join mutex condition_variable\n");
     } catch(const std::exception &ex) {
-        if(auto f=std::fopen(labLog,"a")){std::fprintf(f,"PTHREAD_RUNTIME_FAIL %s\n",ex.what());std::fclose(f);}
+        VitaDiagnostics::Log("PTHREAD_RUNTIME_FAIL %s\n",ex.what());
         throw;
     }
 }
@@ -111,10 +111,10 @@ void VitaLabDraw(FsRunLoop *run){
     lastFrames=frames;lastMs=now;
     static long long lastMemory=-10000;
     if(now-lastMemory>=10000){lastMemory=now;YsVitaMemoryReport("runtime",true);}
-    if(auto f=std::fopen(labLog,"a")){
+    {
         const auto mode=run->GetCurrentRunMode();
         if(mode==FsRunLoop::YSRUNMODE_MENU)
-            std::fprintf(f,"MENU_FRAME frames=%llu\n",frames);
+            VitaDiagnostics::Log("MENU_FRAME frames=%llu\n",frames);
         if(mode==FsRunLoop::YSRUNMODE_FLY_REGULAR){
             auto w=run->GetWorld();
             if(w && w->SimulationIsPrepared()==YSTRUE && w->PlayerPlaneIsReady()==YSTRUE){
@@ -123,12 +123,11 @@ void VitaLabDraw(FsRunLoop *run){
                     const auto &p=a->GetPosition();
                     auto t=w->GetSimulationTime();
                     if(std::isfinite(t)&&std::isfinite(p.x())&&std::isfinite(p.y())&&std::isfinite(p.z()))
-                        std::fprintf(f,"FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\n",frames,t,p.x(),p.y(),p.z());
-                    std::fprintf(f,"VBO_FRAME uploads=%llu draws=%llu vertices=%llu bytes=%llu\n",YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices(),YsVitaVboBytes());
+                        VitaDiagnostics::Log("FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\n",frames,t,p.x(),p.y(),p.z());
+                    VitaDiagnostics::Log("VBO_FRAME uploads=%llu draws=%llu vertices=%llu bytes=%llu\n",YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices(),YsVitaVboBytes());
                 }
             }
         }
-        std::fclose(f);
     }
 }
 }
@@ -323,11 +322,25 @@ FsLazyWindowApplication::FsLazyWindowApplication()
 	if(true!=initialized)
 	{
 		printf("Initialization Counter %d\n",initializationCounter);
+#ifdef YSFLIGHT_VITA_NATIVE
+        static int lastInit=-1;
+        if(lastInit!=initializationCounter){lastInit=initializationCounter;VitaDiagnostics::Log("INIT stage=%d\n",lastInit);}
+#endif
 		this->StepByStepInitialization();
 	}
 	else
 	{
 		testScript.RunOneStep();
+#ifdef YSFLIGHT_VITA_NATIVE
+        // Independent of Draw/Swap: heartbeat continues if the renderer stalls.
+        static long long lastHeartbeat=-10000;
+        const auto now=FsSubSecondTimer();
+        if(now-lastHeartbeat>=3000){
+            lastHeartbeat=now;
+            auto w=runLoopPtr->GetWorld();
+            VitaDiagnostics::Log("HEARTBEAT ms=%lld mode=%d frames=%llu sim=%.6f\n",now,(int)runLoopPtr->GetCurrentRunMode(),YsVitaPresentedFrames(),w?w->GetSimulationTime():0.0);
+        }
+#endif
 		if(YSTRUE!=runLoopPtr->RunOneStep())
 		{
 			SetMustTerminate(true);
