@@ -37,7 +37,9 @@ OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <cstddef>
 #include <cstdio>
 namespace {
-struct Vertex { GLfloat p[3], n[3], c[4]; };
+// Pack only attributes used by each mesh. Reuse a bounded upload scratch buffer.
+std::vector<GLfloat> scratch;
+unsigned long long uploadBytes=0;
 GLenum prim(YsGL::PRIMITIVE_TYPE t){
     switch(t){
     case YsGL::POINTS:return GL_POINTS;
@@ -67,44 +69,46 @@ void upload(YsGLBufferManager::ActualBuffer *p,YsGL::PRIMITIVE_TYPE type,const Y
     const GLenum mode=prim(type);
     const YSSIZE_T step=std::max<YSSIZE_T>(3,std::min<YSSIZE_T>(16380,requested));
     const YSSIZE_T limit=mode==GL_TRIANGLES?(step/3)*3:mode==GL_LINES?(step/2)*2:step;
-    // Convert connected primitive modes into independent primitives before
-    // chunking so the geometry is identical even across a buffer boundary.
-    std::vector<YSSIZE_T> indices;
+    // Compute strip/fan expansion indices on demand instead of allocating
+    // a second array. Preserve winding and line-loop closure.
     GLenum drawMode=mode;
+    YSSIZE_T total=count;
     if(mode==GL_LINE_STRIP||mode==GL_LINE_LOOP){
         drawMode=GL_LINES;
-        for(YSSIZE_T i=1;i<count;++i){indices.push_back(i-1);indices.push_back(i);}
-        if(mode==GL_LINE_LOOP&&count>1){indices.push_back(count-1);indices.push_back(0);}
+        total=count>1?2*(count-1+(mode==GL_LINE_LOOP?1:0)):0;
     }else if(mode==GL_TRIANGLE_STRIP||mode==GL_TRIANGLE_FAN){
-        drawMode=GL_TRIANGLES;
-        for(YSSIZE_T i=2;i<count;++i){
-            if(mode==GL_TRIANGLE_FAN){indices.push_back(0);indices.push_back(i-1);}
-            else if(i&1){indices.push_back(i-1);indices.push_back(i-2);}
-            else {indices.push_back(i-2);indices.push_back(i-1);}
-            indices.push_back(i);
-        }
+        drawMode=GL_TRIANGLES;total=count>2?3*(count-2):0;
     }
-    const bool converted=mode!=drawMode;
-    const YSSIZE_T total=converted?(YSSIZE_T)indices.size():count;
+    const auto index=[&](YSSIZE_T k){
+        if(mode==GL_LINE_STRIP||mode==GL_LINE_LOOP)return (k/2+(k%2))%count;
+        if(mode==GL_TRIANGLE_FAN)return k%3==0?(YSSIZE_T)0:k/3+k%3;
+        if(mode==GL_TRIANGLE_STRIP){
+            auto triangle=k/3,corner=k%3;
+            return triangle+(corner<2&&(triangle&1)?1-corner:corner);
+        }
+        return k;
+    };
     const YSSIZE_T chunk=drawMode==GL_TRIANGLES?(limit/3)*3:drawMode==GL_LINES?(limit/2)*2:limit;
     p->PrepareDisplayList((total+chunk-1)/chunk);
     GLint old=0;glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&old);
+    const unsigned stride=3+(n?3:0)+(c?4:0);
     for(YSSIZE_T k=0;k<p->bufSet.GetN();++k){
         auto &b=p->bufSet[k];
-        const auto start=k*chunk, num=std::min<YSSIZE_T>(chunk,total-start);
-        if(num<=0)continue;
-        std::vector<Vertex> data((size_t)num);
-        for(YSSIZE_T i=0;i<num;++i){
-            auto idx=converted?indices[start+i]:start+i;
-            auto &d=data[i];
-            std::memcpy(d.p,v.GetElemPointer(idx),sizeof(d.p));
-            if(n)std::memcpy(d.n,n->GetElemPointer(idx),sizeof(d.n));
-            if(c)std::memcpy(d.c,c->GetElemPointer(idx),sizeof(d.c));
+        const auto start=k*chunk,num=std::min<YSSIZE_T>(chunk,total-start);
+        if(num<=0||!b.listIdent)continue;
+        scratch.resize((size_t)num*stride);
+        for(YSSIZE_T a=0;a<num;++a){
+            const auto idx=index(start+a);
+            GLfloat *dst=scratch.data()+a*stride;
+            std::memcpy(dst,v.GetElemPointer(idx),3*sizeof(GLfloat));
+            if(n)std::memcpy(dst+3,n->GetElemPointer(idx),3*sizeof(GLfloat));
+            if(c)std::memcpy(dst+3+(n?3:0),c->GetElemPointer(idx),4*sizeof(GLfloat));
         }
         glBindBuffer(GL_ARRAY_BUFFER,b.listIdent);
-        glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(data.size()*sizeof(Vertex)),data.data(),GL_STATIC_DRAW);
+        glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(scratch.size()*sizeof(GLfloat)),scratch.data(),GL_STATIC_DRAW);
         b.nVtx=(GLsizei)num;b.mode=drawMode;b.hasNormal=n!=nullptr;b.hasColor=c!=nullptr;
-        ++uploaded;vertices+=num;
+        b.stride=stride*sizeof(GLfloat);b.normalOffset=3*sizeof(GLfloat);b.colorOffset=(3+(n?3:0))*sizeof(GLfloat);
+        ++uploaded;vertices+=num;uploadBytes+=scratch.size()*sizeof(GLfloat);
     }
     glBindBuffer(GL_ARRAY_BUFFER,(GLuint)old);
 }
@@ -112,6 +116,7 @@ void upload(YsGLBufferManager::ActualBuffer *p,YsGL::PRIMITIVE_TYPE type,const Y
 extern "C" unsigned long long YsVitaVboUploads(){return uploaded;}
 extern "C" unsigned long long YsVitaVboDraws(){return draws;}
 extern "C" unsigned long long YsVitaVboVertices(){return vertices;}
+extern "C" unsigned long long YsVitaVboBytes(){return uploadBytes;}
 void YsGLBufferManager::ActualBuffer::PrepareDisplayList(YSSIZE_T n){
     auto old=bufSet.GetN();
     for(auto i=n;i<old;++i)release(bufSet[i]);
@@ -152,10 +157,10 @@ void YsGLBufferManager::ActualBuffer::DrawPrimitive() const{
     for(auto &b:bufSet){
         if(!b.listIdent||b.nVtx<=0)continue;
         glBindBuffer(GL_ARRAY_BUFFER,b.listIdent);
-        glVertexPointer(3,GL_FLOAT,sizeof(Vertex),(const void*)offsetof(Vertex,p));
-        if(b.hasNormal){glEnableClientState(GL_NORMAL_ARRAY);glNormalPointer(GL_FLOAT,sizeof(Vertex),(const void*)offsetof(Vertex,n));}
+        glVertexPointer(3,GL_FLOAT,b.stride,nullptr);
+        if(b.hasNormal){glEnableClientState(GL_NORMAL_ARRAY);glNormalPointer(GL_FLOAT,b.stride,(const void*)(uintptr_t)b.normalOffset);}
         else glDisableClientState(GL_NORMAL_ARRAY);
-        if(b.hasColor){glEnableClientState(GL_COLOR_ARRAY);glColorPointer(4,GL_FLOAT,sizeof(Vertex),(const void*)offsetof(Vertex,c));}
+        if(b.hasColor){glEnableClientState(GL_COLOR_ARRAY);glColorPointer(4,GL_FLOAT,b.stride,(const void*)(uintptr_t)b.colorOffset);}
         else glDisableClientState(GL_COLOR_ARRAY);
         glDrawArrays(b.mode,0,b.nVtx);++draws;
     }

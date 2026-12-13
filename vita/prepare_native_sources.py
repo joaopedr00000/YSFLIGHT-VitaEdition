@@ -45,9 +45,15 @@ print("VITA source compatibility:",p)
 # Replace only the pinned GL1 buffer backend, not the desktop target or engine.
 patch("public/src/ysglcpp/src/gl1/ysglbuffermanager_gl1.h",[(
     "GLuint listIdent;",
-    "GLuint listIdent;\n        GLsizei nVtx=0;\n        GLenum mode=GL_POINTS;\n        bool hasNormal=false,hasColor=false;"
+    "GLuint listIdent;\n        GLsizei nVtx=0;\n        GLenum mode=GL_POINTS;\n        bool hasNormal=false,hasColor=false;\n        GLsizei stride=0;\n        unsigned normalOffset=0,colorOffset=0;"
 )])
 p=Path("public/src/ysglcpp/src/gl1/ysglbuffermanager_gl1.cpp")
 assert "glNewList(buf.listIdent,GL_COMPILE)" in p.read_text()
 p.write_text(Path("vita/ysglbuffermanager_vita.cpp").read_text())
 print("VITA VBO backend:",p)
+
+# Persistent work-sharing native pool; host/original builds retain upstream.
+p=Path("public/src/ysclass11/src/ysthreadpool.cpp")
+assert "preventRecursiveUse.try_lock()" in p.read_text()
+p.write_text(Path("vita/ysthreadpool_vita.cpp").read_text())
+print("VITA persistent worker pool:",p)

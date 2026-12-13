@@ -3,6 +3,11 @@
 #include <ysport.h>
 #include <fsgui.h>
 #include <assert.h>
+#ifdef YSFLIGHT_VITA_NATIVE
+#include <cstdio>
+#include <array>
+namespace { void VitaSimTrace(const char *tag,double value){if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){std::fprintf(f,"SIM_PHASE %s value=%.6f\n",tag,value);std::fclose(f);}} }
+#endif
 
 #include <ysglparticlemanager.h>
 
@@ -1680,7 +1685,15 @@ void FsSimulation::RunSimulationOneStep(FsSimulation::FSSIMULATIONSTATE &simStat
 		break;
 	case FSSIMSTATE_RUNNING:
 		{
-			double passedTime=PassedTime();
+			#ifdef YSFLIGHT_VITA_NATIVE
+            static unsigned traceRun=0;
+            bool trace=++traceRun<=3;
+            if(trace)VitaSimTrace("clock_begin",currentTime);
+#endif
+            double passedTime=PassedTime();
+#ifdef YSFLIGHT_VITA_NATIVE
+            if(trace)VitaSimTrace("clock_end",passedTime);
+#endif
 
 			for(auto idx : addOnList.ReverseIndex())
 			{
@@ -1714,6 +1727,9 @@ void FsSimulation::RunSimulationOneStep(FsSimulation::FSSIMULATIONSTATE &simStat
 				}
 			}
 			SimulateOneStep(passedTime,YSFALSE,recordFlight,YSFALSE,YSFALSE,userControl,YSFALSE);
+#ifdef YSFLIGHT_VITA_NATIVE
+            if(trace)VitaSimTrace("physics_end",currentTime);
+#endif
 
 			for(auto addOnPtr : addOnList)
 			{
@@ -2527,6 +2543,15 @@ void FsSimulation::SimulateOneStep(
 	{
 		double deltaTime=YsSmaller(passedTime,3.0);
 
+#ifdef YSFLIGHT_VITA_NATIVE
+        static unsigned steps=0;
+        const bool trace=++steps<=3;
+        if(trace)VitaSimTrace("parallel_begin",passedTime);
+        const std::array<std::function<void()>,3> taskArray={{
+            [this]{SimCacheFieldElevation();},[this]{SimCacheRectRegion();},[this]{SimComputeAirToObjCollision();}}};
+        threadPool.Run(taskArray.size(),taskArray.data());
+        if(trace)VitaSimTrace("parallel_end",passedTime);
+#else
 		std::vector <std::function <void()> > taskArray;
 		taskArray.push_back(std::bind(&FsSimulation::SimCacheFieldElevation,this));
 		   // SimCacheFieldElevation should come first.  Otherwise, when passedTime is large,
@@ -2534,6 +2559,7 @@ void FsSimulation::SimulateOneStep(
 		taskArray.push_back(std::bind(&FsSimulation::SimCacheRectRegion,this));
 		taskArray.push_back(std::bind(&FsSimulation::SimComputeAirToObjCollision,this));
 		threadPool.Run(taskArray.size(),taskArray.data());
+#endif
 
 		SimProcessCollisionAndTerrain(passedTime);
 
@@ -12305,6 +12331,9 @@ double FsSimulation::PassedTime(void)  // <- This function must wait at least 0.
 	}
 	while(passed<0.010 && lastTime<=clk)
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+        FsSleep(1);
+#endif
 		clk=FsSubSecondTimer();
 		passed=(double)(clk-lastTime)/1000.0;
 	}
