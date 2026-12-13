@@ -8,12 +8,18 @@
 #include <cstdint>
 #include <cstring>
 #include <map>
+#include <set>
+#include <limits>
 #include <vector>
 namespace {
 struct Raster {float x=0,y=0,z=0;float col[4]={1,1,1,1};bool valid=false;} raster;
 struct Glyph {int w=0,h=0;float xo=0,yo=0,xm=0,ym=0;std::vector<unsigned char> bits;};
 std::map<GLuint,Glyph> glyphs;
 std::map<GLuint,int> ranges;
+std::set<GLuint> nativeAllocated,nativeDefined;
+bool rejectedRecording=false;
+unsigned listWarnings=0;
+void warnList(const char *op,GLuint id){if(listWarnings++<24)std::fprintf(stderr,"VITA_LIST %s id=%u\n",op,id);}
 GLuint nextVirtual=0x10000, recording=0, base=0;
 bool virtualRecording=false, executeRecording=false;
 int unpackAlignment=4,unpackRowLength=0;
@@ -95,6 +101,8 @@ bool isVirtual(GLuint id){
 }
 extern "C" {
 void __real_glPixelStorei(GLenum,GLint);
+void __real_glGetIntegerv(GLenum,GLint*);
+void __wrap_glGetIntegerv(GLenum p,GLint *v){if(p==0x0B32 && v){*v=(GLint)base;return;}__real_glGetIntegerv(p,v);}
 void __real_glNewList(GLuint,GLenum);void __real_glEndList();
 GLuint __real_glGenLists(GLsizei);void __real_glDeleteLists(GLuint,GLsizei);
 void __real_glListBase(GLuint);void __real_glCallList(GLuint);
@@ -113,7 +121,7 @@ void glRasterPos3f(GLfloat x,GLfloat y,GLfloat z){pos(x,y,z);}
 void glRasterPos3dv(const GLdouble *v){pos(v[0],v[1],v[2]);}
 void glRasterPos3fv(const GLfloat *v){pos(v[0],v[1],v[2]);}
 void glBitmap(GLsizei w,GLsizei h,GLfloat xo,GLfloat yo,GLfloat xm,GLfloat ym,const GLubyte *data){
-    if(w<0||h<0||w>4096||h>4096)return;
+    if(rejectedRecording||w<0||h<0||w>4096||h>4096)return;
     Glyph g;g.w=w;g.h=h;g.xo=xo;g.yo=yo;g.xm=xm;g.ym=ym;
     if(w&&h&&data){
         int stride=(w+7)/8,raw=(unpackRowLength>0?unpackRowLength:w)+7;raw/=8;
@@ -129,29 +137,79 @@ void glBitmap(GLsizei w,GLsizei h,GLfloat xo,GLfloat yo,GLfloat xm,GLfloat ym,co
     else drawGlyph(g);
 }
 GLuint __wrap_glGenLists(GLsizei n){
-    if(n!=256)return __real_glGenLists(n);
-    auto id=nextVirtual;nextVirtual+=n;ranges[id]=n;return id;
+    if(n<=0)return 0;
+    if(n==256){
+        if(nextVirtual>std::numeric_limits<GLuint>::max()-256)return 0;
+        auto id=nextVirtual;nextVirtual+=n;ranges[id]=n;return id;
+    }
+    // Native VitaGL has a fixed table. Never ask for an impossible range.
+    if(n>512 || nativeAllocated.size()+size_t(n)>512){warnList("allocation-limit",n);return 0;}
+    auto id=__real_glGenLists(n);
+    if(!id||id>512||unsigned(n)>513-id){warnList("allocation-failed",id);return 0;}
+    for(int k=0;k<n;++k)nativeAllocated.insert(id+k);
+    return id;
 }
 void __wrap_glNewList(GLuint id,GLenum mode){
     virtualRecording=isVirtual(id);recording=id;executeRecording=mode==GL_COMPILE_AND_EXECUTE;
-    if(!virtualRecording)__real_glNewList(id,mode);
+    rejectedRecording=!virtualRecording&&!nativeAllocated.count(id);
+    if(rejectedRecording){warnList("undefined-recording",id);return;}
+    if(virtualRecording){glyphs.erase(id);return;}
+    // VitaGL records geometry; don't allow list-base to affect direct dispatch.
+    __real_glListBase(0);
+    __real_glNewList(id,mode);
 }
-void __wrap_glEndList(){if(!virtualRecording)__real_glEndList();virtualRecording=false;recording=0;}
+void __wrap_glEndList(){
+    if(!virtualRecording&&!rejectedRecording&&recording){
+        __real_glEndList();nativeDefined.insert(recording);
+    }
+    virtualRecording=false;rejectedRecording=false;recording=0;
+}
 void __wrap_glDeleteLists(GLuint id,GLsizei n){
-    if(!isVirtual(id)){__real_glDeleteLists(id,n);return;}
-    for(int i=0;i<n;++i)glyphs.erase(id+i);
-    auto it=ranges.find(id);if(it!=ranges.end()&&n>=it->second)ranges.erase(it);
+    if(n<=0)return;
+    if(isVirtual(id)){
+        auto it=ranges.upper_bound(id);--it;
+        const auto limit=std::min<uint64_t>(uint64_t(id)+n,uint64_t(it->first)+it->second);
+        for(uint64_t k=id;k<limit;++k)glyphs.erase(GLuint(k));
+        if(id==it->first&&n>=it->second)ranges.erase(it);
+        return;
+    }
+    // VitaGL's delete walks a raw array without bounds checks.
+    for(uint64_t k=id;k<uint64_t(id)+n&&k<=512;++k){
+        if(nativeAllocated.erase(GLuint(k))){
+            __real_glDeleteLists(GLuint(k),1);nativeDefined.erase(GLuint(k));
+        }
+    }
 }
-GLboolean glIsList(GLuint id){return isVirtual(id)&&glyphs.count(id)?GL_TRUE:GL_FALSE;}
-void __wrap_glListBase(GLuint id){base=id;__real_glListBase(isVirtual(id)?0:id);}
+GLboolean glIsList(GLuint id){return (glyphs.count(id)||nativeDefined.count(id))?GL_TRUE:GL_FALSE;}
+void __wrap_glListBase(GLuint id){base=id;__real_glListBase(0);}
 void __wrap_glCallList(GLuint id){
-    if(isVirtual(id)){auto it=glyphs.find(id);if(it!=glyphs.end())drawGlyph(it->second);}
-    else __real_glCallList(id);
+    if(isVirtual(id)){auto it=glyphs.find(id);if(it!=glyphs.end())drawGlyph(it->second);return;}
+    // OpenGL specifies that an undefined display list is ignored. VitaGL's
+    // raw glCallList indexes list + dlist_offs - 1, even for direct calls.
+    if(!nativeDefined.count(id)){warnList("undefined-call",id);return;}
+    __real_glListBase(0);
+    __real_glCallList(id);
 }
 void __wrap_glCallLists(GLsizei n,GLenum type,const void *p){
-    if(!isVirtual(base)){__real_glCallLists(n,type,p);return;}
-    if(type==GL_UNSIGNED_BYTE&&p){auto b=(const unsigned char*)p;for(int i=0;i<n;++i)__wrap_glCallList(base+b[i]);}
-    else std::fprintf(stderr,"YSFLIGHT raster: unsupported font list index type %u\n",type);
+    if(n<=0||!p)return;
+    // Resolve offsets once here, including virtual glyphs; never call the
+    // unsafe native glCallLists implementation, which bypasses this wrapper.
+    for(int i=0;i<n;++i){
+        int64_t offset=0;
+        switch(type){
+        case GL_BYTE: offset=((const int8_t*)p)[i];break;
+        case GL_UNSIGNED_BYTE: offset=((const uint8_t*)p)[i];break;
+        case GL_SHORT: {int16_t v;std::memcpy(&v,(const char*)p+2*i,2);offset=v;break;}
+        case GL_UNSIGNED_SHORT: {uint16_t v;std::memcpy(&v,(const char*)p+2*i,2);offset=v;break;}
+        case GL_INT: {int32_t v;std::memcpy(&v,(const char*)p+4*i,4);offset=v;break;}
+        case GL_UNSIGNED_INT: {uint32_t v;std::memcpy(&v,(const char*)p+4*i,4);offset=v;break;}
+        case GL_FLOAT: {float v;std::memcpy(&v,(const char*)p+4*i,4);if(!std::isfinite(v)||v>=4294967296.0||v<-4294967296.0)continue;offset=int64_t(v);break;}
+        default:warnList("unsupported-index-type",type);return;
+        }
+        const int64_t id=int64_t(base)+offset;
+        if(id<=0||id>std::numeric_limits<GLuint>::max()){warnList("invalid-index",base);continue;}
+        __wrap_glCallList(GLuint(id));
+    }
 }
 void glDrawPixels(GLsizei w,GLsizei h,GLenum format,GLenum type,const GLvoid *pixels){
     if(!raster.valid||!pixels||w<=0||h<=0||w>4096||h>4096)return;

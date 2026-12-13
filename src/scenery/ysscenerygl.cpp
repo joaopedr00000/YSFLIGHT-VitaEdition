@@ -42,6 +42,7 @@ static void ysGlPrint(const char str[])
 	{
 		fprintf(stderr,"Error!\n");
 		fprintf(stderr,"ysScnFontBitmapBase is not set.\n");
+		return; // No initialized font means no valid display list to call.
 	}
 
 	size_t l;

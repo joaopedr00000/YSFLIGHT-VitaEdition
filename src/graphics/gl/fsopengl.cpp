@@ -155,6 +155,11 @@ void FsInitializeOpenGL(void)
 	}
 
 	FS_GL_FONT_BITMAP_BASE=glGenLists(256); // 256 lists
+#ifdef YSFLIGHT_VITA_NATIVE
+	// The scenery label path also uses this virtual font ID.
+	extern int ysScnFontBitmapBase;
+	ysScnFontBitmapBase=FS_GL_FONT_BITMAP_BASE;
+#endif
 	FS_GL_WIRE_BITMAP_BASE=glGenLists(256); // 256 lists
 
 	// FsGlMakeWireFontList();

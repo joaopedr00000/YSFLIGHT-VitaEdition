@@ -112,7 +112,7 @@ for lib,objs in archives.items():
     if run(["arm-vita-eabi-ar","rcs",lib,*objs],out/(lib.name+".log")):sys.exit(1)
 elf=out/"ysflight32_gl1.elf"
 # Static archive group preserves the original graph and resolves its cycles.
-cmd=["arm-vita-eabi-g++","-Wl,-q",*[ "-Wl,--wrap="+s for s in ("glPixelStorei","glGenLists","glNewList","glEndList","glDeleteLists","glListBase","glCallList","glCallLists")],"-Wl,--gc-sections","-Wl,--defsym=__sce_headroom=0x4000","-Wl,-Map="+str(out/"native.map"),"-o",elf,*mainnative,*extra,"-Wl,--start-group",*archives,
+cmd=["arm-vita-eabi-g++","-Wl,-q",*[ "-Wl,--wrap="+s for s in ("glGetIntegerv","glPixelStorei","glGenLists","glNewList","glEndList","glDeleteLists","glListBase","glCallList","glCallLists")],"-Wl,--gc-sections","-Wl,--defsym=__sce_headroom=0x4000","-Wl,-Map="+str(out/"native.map"),"-o",elf,*mainnative,*extra,"-Wl,--start-group",*archives,
     "-lvitaGL","-lvitashark","-lSceShaccCgExt","-lmathneon","-lfreetype","-lpng","-ljpeg","-lbz2","-lz","-Wl,--whole-archive","-lpthread","-Wl,--no-whole-archive","-lm","-Wl,--end-group",
     "-lSceAppMgr_stub","-lSceAppUtil_stub","-lSceCtrl_stub","-lSceCommonDialog_stub","-lSceDisplay_stub","-lSceGxm_stub","-lSceShaccCg_stub","-lSceSysmodule_stub","-lSceSysmem_stub","-lScePower_stub","-lSceTouch_stub","-lSceRtc_stub","-lSceNet_stub","-lSceNetCtl_stub","-lSceIofilemgr_stub","-lSceLibKernel_stub","-lSceKernelDmacMgr_stub","-ltaihen_stub"]
 if run(cmd,out/"native-link.log"):

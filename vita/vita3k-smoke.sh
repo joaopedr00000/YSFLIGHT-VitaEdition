@@ -73,12 +73,12 @@ fi
 "$emu" --frontend sdl --backend-renderer Vulkan "$vpk" > "$report/menu-emulator.log" 2>&1 & pid=$!
 for i in $(seq 1 240);do
     kill -0 "$pid" 2>/dev/null||break
-    if [[ -f "$native/native.log" ]] && grep -q '^MENU_FRAME ' "$native/native.log";then break;fi
+    if [[ -f "$native/native.log" ]] && [[ "$(grep -c '^MENU_FRAME ' "$native/native.log"||true)" -ge 3 ]];then break;fi
     sleep 1
 done
 if [[ -f "$native/native.log" ]];then cp "$native/native.log" "$report/menu-native.log";fi
 kill -0 "$pid" 2>/dev/null
-grep -q '^MENU_FRAME ' "$native/native.log"
+test "$(grep -c '^MENU_FRAME ' "$native/native.log")" -ge 3
 import -window root "$report/menu.png"
 kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;pid=""
 # Fresh process runs the same installed game through the original YFS loader.

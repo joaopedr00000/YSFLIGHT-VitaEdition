@@ -1,10 +1,5 @@
 name: Vita3K retest of exact compiled VPK
 on:
-  push:
-    branches: ['vita/bringup']
-    paths:
-      - 'vita/vita3k-smoke.sh'
-      - '.github/workflows/vita3k-retest.yml'
   workflow_dispatch:
 permissions:
   contents: read
