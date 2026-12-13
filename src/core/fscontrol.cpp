@@ -10,6 +10,10 @@
 #include "platform/common/fswindow.h"
 
 #include <time.h>
+#ifdef YSFLIGHT_VITA_NATIVE
+#include <psp2/ctrl.h>
+#include <cstdio>
+#endif
 
 // Implementation //////////////////////////////////////////
 
@@ -2533,6 +2537,9 @@ void FsCenterJoystick::Initialize(FsFlightControl *ctl,const FsControlAssignment
 
 	state=INITIAL;
 	this->nextActionCode=nextActionCode;
+#ifdef YSFLIGHT_VITA_NATIVE
+	vitaNeutralSince=-1;
+#endif
 }
 
 void FsCenterJoystick::RunOneStep(void)
@@ -2551,6 +2558,26 @@ void FsCenterJoystick::RunOneStep(void)
 	}
 	else if(WAITING_FOR_BUTTON==state)
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+        // Built-in analog sticks are self-centering. Require a real neutral
+        // controller sample for 500ms before confirming, or accept manual X.
+        SceCtrlData pad={};
+        if(sceCtrlPeekBufferPositive(0,&pad,1)>0 &&
+           pad.lx>=112 && pad.lx<=144 && pad.ly>=112 && pad.ly<=144 &&
+           pad.rx>=112 && pad.rx<=144 && pad.ry>=112 && pad.ry<=144 &&
+           pad.buttons==0){
+            const auto now=FsSubSecondTimer();
+            if(vitaNeutralSince<0)vitaNeutralSince=now;
+            if(now-vitaNeutralSince>=500){
+                waitStart=time(NULL);
+                state=WAITING_FOR_RELEASE;
+                if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
+                    std::fprintf(f,"VITA_CENTER_NEUTRAL_PASS\n");std::fclose(f);
+                }
+                return;
+            }
+        }else vitaNeutralSince=-1;
+#endif
 		int key;
 
 		while((key=FsInkey())!=FSKEY_NULL)

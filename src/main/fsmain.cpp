@@ -22,6 +22,7 @@
 #include <condition_variable>
 #include <exception>
 extern unsigned long long YsVitaPresentedFrames();
+extern "C" unsigned long long YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices();
 class FsRunLoop;
 namespace {
 const char *labLog="ux0:data/YSFlightVita/native.log";
@@ -120,6 +121,7 @@ void VitaLabDraw(FsRunLoop *run){
                     auto t=w->GetSimulationTime();
                     if(std::isfinite(t)&&std::isfinite(p.x())&&std::isfinite(p.y())&&std::isfinite(p.z()))
                         std::fprintf(f,"FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\n",frames,t,p.x(),p.y(),p.z());
+                    std::fprintf(f,"VBO_FRAME uploads=%llu draws=%llu vertices=%llu\n",YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices());
                 }
             }
         }

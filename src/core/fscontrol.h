@@ -419,6 +419,9 @@ public:
 	const FsControlAssignment *ctlAssign;
 
 	time_t waiting,waitStart;
+#ifdef YSFLIGHT_VITA_NATIVE
+	long long vitaNeutralSince=-1;
+#endif
 
 	FsCenterJoystick();
 	~FsCenterJoystick();

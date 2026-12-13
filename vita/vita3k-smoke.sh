@@ -87,7 +87,7 @@ touch "$native/lab-flight";rm -f "$native/native.log"
 # A YFS mission starts in CENTERJOYSTICK, not RUNNING. Send actual
 # controller/touch input through the emulator, never modify simState or time.
 confirmed=0
-for i in $(seq 1 300);do
+for i in $(seq 1 90);do
     kill -0 "$pid" 2>/dev/null||break
     if [[ -f "$native/native.log" ]] && grep -q '^FLIGHT_FRAME ' "$native/native.log"; then
         if [[ "$confirmed" == 0 ]]; then
@@ -121,6 +121,9 @@ frames=[(int(f),float(t),float(x),float(y),float(z)) for f,t,x,y,z in re.findall
 running=[f for f in frames if f[1]>0]
 assert len(running)>=3, "Original mission never reached active simulation after input"
 assert running[-1][0]>running[0][0] and running[-1][1]-running[0][1]>=2.0, running
-print("VITA3K PASS original mission frames and simulation time advance",running[0],running[-1])
+vbo=[tuple(map(int,x)) for x in re.findall(r"^VBO_FRAME uploads=(\d+) draws=(\d+) vertices=(\d+)",open(sys.argv[1]).read(),re.M)]
+assert vbo and vbo[-1][0]>0 and vbo[-1][1]>0 and vbo[-1][2]>0, "No original geometry uploaded/drawn"
+assert len(vbo)>1 and vbo[-1][1]>vbo[0][1], "No continuing geometry draws"
+print("VITA3K PASS original mission frames and simulation time advance",running[0],running[-1],vbo[-1])
 PY
 # A passing boot/flight smoke is not full stability or control validation.

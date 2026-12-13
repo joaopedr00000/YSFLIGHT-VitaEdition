@@ -41,3 +41,13 @@ p.write_text(c[:a]+"""/* static */ YSRESULT YsTextureManager::CreateDepthMapRend
 
 """+c[b:])
 print("VITA source compatibility:",p)
+
+# Replace only the pinned GL1 buffer backend, not the desktop target or engine.
+patch("public/src/ysglcpp/src/gl1/ysglbuffermanager_gl1.h",[(
+    "GLuint listIdent;",
+    "GLuint listIdent;\n        GLsizei nVtx=0;\n        GLenum mode=GL_POINTS;\n        bool hasNormal=false,hasColor=false;"
+)])
+p=Path("public/src/ysglcpp/src/gl1/ysglbuffermanager_gl1.cpp")
+assert "glNewList(buf.listIdent,GL_COMPILE)" in p.read_text()
+p.write_text(Path("vita/ysglbuffermanager_vita.cpp").read_text())
+print("VITA VBO backend:",p)
