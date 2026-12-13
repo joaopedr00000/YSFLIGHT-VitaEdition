@@ -16,6 +16,11 @@
 #include <psp2/io/stat.h>
 #include <cstdio>
 #include <cmath>
+#include <thread>
+#include <atomic>
+#include <mutex>
+#include <condition_variable>
+#include <exception>
 extern unsigned long long YsVitaPresentedFrames();
 class FsRunLoop;
 namespace {
@@ -23,6 +28,29 @@ const char *labLog="ux0:data/YSFlightVita/native.log";
 void VitaLabStart(){
     sceIoMkdir("ux0:data/YSFlightVita",0777);
     if(auto f=std::fopen(labLog,"w")){std::fprintf(f,"YSFLIGHT ORIGINAL ARM START\n");std::fclose(f);}
+    // Exercise real std::thread in the shipping ELF.
+    try {
+        std::mutex m;
+        std::condition_variable cv;
+        bool ready=false;
+        std::atomic<int> value{0};
+        std::thread worker([&]{
+            std::lock_guard<std::mutex> guard(m);
+            value.store(42,std::memory_order_release);
+            ready=true;
+            cv.notify_one();
+        });
+        {
+            std::unique_lock<std::mutex> lock(m);
+            cv.wait(lock,[&]{return ready;});
+        }
+        worker.join();
+        if(value.load(std::memory_order_acquire)!=42) std::abort();
+        if(auto f=std::fopen(labLog,"a")){std::fprintf(f,"PTHREAD_RUNTIME_PASS create join mutex condition_variable\n");std::fclose(f);}
+    } catch(const std::exception &ex) {
+        if(auto f=std::fopen(labLog,"a")){std::fprintf(f,"PTHREAD_RUNTIME_FAIL %s\n",ex.what());std::fclose(f);}
+        throw;
+    }
 }
 void VitaLabDraw(FsRunLoop *run);
 }

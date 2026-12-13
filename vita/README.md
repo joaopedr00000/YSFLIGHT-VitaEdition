@@ -59,3 +59,6 @@ B011 compiled 327/327 original and dependency ARM translation units. Link failed
 
 ## B012 package success and emulator-only retest
 Run 49069047819: 326/326 objects, full native ARM ELF linked, SELF generated, 981-file VPK 11591329 bytes. SHA256 a0ee3455781d0b441c0e072922b23c9ffb32447f1befd72b50c595ab387d72d1. Vita3K reached original startup and loaded UI language but crashed after failing to load libshacccg.suprx. Retest uses the exact same VPK, verifies its hash and installs the verified PSM shader compiler only into disposable emulator storage. No firmware or shader compiler in distributed artifacts. No claim of flight success until the actual gate passes.
+
+## B013 — real Vita and emulator agree on the crash
+B012 native ARM startup reaches resource loading; stop reason 0x30002 is the deliberate abort after uncaught std::system_error: Enable multithreading to use std::thread: Not owner. Vita3K retest 49070236579 reproduces the same exception with PSM installed. Link the complete pthread archive to resolve libstdc++ weak thread support references (VitaSDK vita-toolchain issue #103), verify required symbols, and run a real worker/create/join/mutex/condition variable startup probe. No user dump data committed. No release until runtime validation.
