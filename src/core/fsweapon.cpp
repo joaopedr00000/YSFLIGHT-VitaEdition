@@ -1569,7 +1569,7 @@ YSRESULT FsWeapon::AddKillCredit(YsList <FsKillCredit> *&killCredit,FsExistence 
 		neo->dat.where=pos;
 		neo->dat.when=when;
 
-		killCredit=killCredit->Append(neo);
+		killCredit=(nullptr!=killCredit ? killCredit->Append(neo) : neo);
 	}
 	return YSOK;
 }
@@ -1619,7 +1619,7 @@ FsWeaponHolder::~FsWeaponHolder()
 	{
 		delete toPlay;
 	}
-	killCredit->DeleteList();
+	if(nullptr!=killCredit){killCredit->DeleteList();killCredit=nullptr;}
 }
 
 YSRESULT FsWeaponHolder::LoadMissilePattern(void)
@@ -2085,7 +2085,7 @@ YSRESULT FsWeaponHolder::Save(FILE *fp,FsSimulation *sim,int wpnPosPrecision,int
 			}
 		}
 
-		if(killCredit->GetNumObject()>0)
+		if(nullptr!=killCredit && killCredit->GetNumObject()>0)
 		{
 			YsList <FsKillCredit> *kcSeeker;
 			fprintf(fp,"KILLCREDIT 1 %d\n",killCredit->GetNumObject());  // 1 : Version 1
@@ -2160,7 +2160,7 @@ YSRESULT FsWeaponHolder::Load(FILE *fp,FsSimulation *sim)
 		delete toPlay;
 		toPlay=NULL;
 	}
-	killCredit->DeleteList();
+	if(nullptr!=killCredit){killCredit->DeleteList();killCredit=nullptr;}
 	killCredit=NULL;
 
 	toPlay=new FsRecord <FsWeaponRecord>;
@@ -2433,7 +2433,7 @@ YSRESULT FsWeaponHolder::Load(FILE *fp,FsSimulation *sim)
 							neo->dat.where.Set(x,y,z);
 							neo->dat.when=when;
 						}
-						killCredit=killCredit->Append(neo);
+						killCredit=(nullptr!=killCredit ? killCredit->Append(neo) : neo);
 					}
 					else
 					{

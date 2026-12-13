@@ -2,6 +2,9 @@
 
 #define FSSIMPLEWINDOW_DONT_INCLUDE_OPENGL_HEADERS
 #include <fssimplewindow.h>
+#ifdef YSFLIGHT_VITA_NATIVE
+#include <cstdio>
+#endif
 
 #include <fsgui.h>
 #include <fsguifiledialog.h>
@@ -2098,6 +2101,18 @@ YSBOOL FsRunLoop::RunSimulationOneStep(void)
 		   FSGUI_COMMON_OK);
 		break;
 	case YSRUNMODE_FLY_REGULAR:
+#ifdef YSFLIGHT_VITA_NATIVE
+        {
+            static int previousState=-1;
+            if(previousState!=(int)simState){
+                previousState=(int)simState;
+                if(auto f=std::fopen("ux0:data/YSFlightVita/native.log","a")){
+                    std::fprintf(f,"SIM_STATE before=%d time=%.6f\n",previousState,world->GetSimulationTime());
+                    std::fclose(f);
+                }
+            }
+        }
+#endif
 		world->RunSimulationOneStep(simState);
 		if(FsSimulation::FSSIMSTATE_OVER==simState)
 		{

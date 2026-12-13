@@ -102,13 +102,8 @@ running=[(f,t) for f,t in frames if t>0]
 sys.exit(not(len(running)>=3 and running[-1][1]-running[0][1]>=2.0))
 PY
         then break;fi
-        # Retry only while the simulation time is still zero. Center click
-        # is mapped to Vita front touch; default Cross is X or K by version.
-        if ! grep -Eq '^FLIGHT_FRAME .*time=([1-9][0-9]*\.|0\.[0-9]*[1-9])' "$native/native.log";then
-            xdotool mousemove 640 400 mousedown 1; sleep 0.25; xdotool mouseup 1
-            xdotool keydown x; sleep 0.25; xdotool keyup x
-            xdotool keydown k; sleep 0.25; xdotool keyup k
-        fi
+        # The native controller confirms neutral automatically. Do not keep
+        # pressing fire/radio/touch while preparation is in progress.
     fi
     sleep 1
 done

@@ -193,7 +193,7 @@ jobs:
           docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk@sha256:f31005ae80c9711f6d197a0126e3a5917c758e01a65c022fd52bce49ef54b97f sh -ec '
             vita-elf-create native-report/arm/ysflight32_gl1.elf native-report/arm/ysflight32_gl1.velf
             vita-make-fself -c -s native-report/arm/ysflight32_gl1.velf native-report/arm/eboot.bin
-            vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=YSFL00001 -s APP_VER=00.16 "YSFLIGHT Vita" native-report/arm/param.sfo
+            vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=YSFL00001 -s APP_VER=00.17 "YSFLIGHT Vita" native-report/arm/param.sfo
           '
       - name: Package original aircraft, scenery, and resources
         run: |
@@ -202,14 +202,14 @@ jobs:
       - name: Retain compiled VPK separately (not emulator validated)
         uses: actions/upload-artifact@v4
         with:
-          name: YSFLIGHT-B016-COMPILED-UNVALIDATED
+          name: YSFLIGHT-B017-COMPILED-UNVALIDATED
           path: native-report/dist/*
           if-no-files-found: error
       - name: Install Vita3K laboratory runtime
         run: |
           sudo apt-get install -y xvfb xauth xdotool mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libasound2t64 imagemagick
       - name: Execute exact original VPK in Vita3K menu and flight
-        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B016-internal.vpk native-report/vita3k
+        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B017-internal.vpk native-report/vita3k
       - name: Retain VPK only after actual native menu and flight tests
         if: success()
         uses: actions/upload-artifact@v4
