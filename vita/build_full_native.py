@@ -47,6 +47,7 @@ mapping={
 "src/ysjoystick/src/linux/ysjoyreader.cpp":"src/ysjoystick/src/vita/ysjoyreader.cpp",
 "public/src/fssimplewindow/src/glx/fsglxwrapper.cpp":"vita/fssimplewindow_vita.cpp",
 "public/src/fssimplewindow/src/glx/fsglxkeymap.cpp":None,
+"public/src/fsguilib/src/linux/fsguiclipboard.cpp":"vita/ys_clipboard.cpp",
 "public/src/yssystemfont/src/linux/ysunixsystemfont.cpp":"vita/ys_system_font.cpp",
 "public/src/ysport/src/linux/ysunixspecialpath.cpp":"vita/ys_special_path.cpp",
 "public/src/ysport/src/linux/ysopenurl.cpp":"vita/ys_open_url.cpp",
@@ -85,7 +86,7 @@ for lib in libs:
     dst=out/(hashlib.sha256(str(lib.relative_to(host)).encode()).hexdigest()[:10]+"-"+lib.name)
     archives[dst]=members
 extra=[]
-for p in [root/"vita/gl_scalar_compat.cpp",root/"vita/gl_raster_compat.cpp"]+sorted((glu/"src/libtess").glob("*.c")):
+for p in [root/"vita/gl_scalar_compat.cpp",root/"vita/gl_raster_compat.cpp"]+sorted(p for p in (glu/"src/libtess").glob("*.c") if p.name!="priorityq-heap.c"):
     obj=out/("extra-"+p.stem+".o")
     todo[obj]=(p,["-I"+str(glu/"src/include"),"-I"+str(glu/"src/libtess")],root)
     extra.append(obj)
@@ -100,7 +101,7 @@ def compile_one(item):
     if os.environ.get("YSFLIGHT_CCACHE")=="1":cmd.insert(0,"ccache")
     rc=run(cmd,log,cwd)
     return {"source":str(p.relative_to(root)),"status":rc,"log":log.name}
-with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+with concurrent.futures.ThreadPoolExecutor(max_workers=min(8,os.cpu_count() or 4)) as pool:
     results=list(pool.map(compile_one,todo.items()))
 (out/"full-native-results.json").write_text(json.dumps(results,indent=2))
 bad=[x for x in results if x["status"]]

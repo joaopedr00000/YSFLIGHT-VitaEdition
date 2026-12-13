@@ -32,8 +32,7 @@ static inline void FsResetMaterial(void)
 	glMaterialfv(GL_FRONT_AND_BACK,GL_EMISSION,zero);
 	glMaterialfv(GL_FRONT_AND_BACK,GL_SPECULAR,zero);
 
-	int shininess[1]={0};
-	glMaterialiv(GL_FRONT_AND_BACK,GL_SHININESS,shininess);
+	glMaterialf(GL_FRONT_AND_BACK,GL_SHININESS,0.0f);
 #endif
 }
 
@@ -321,7 +320,9 @@ void Ys2DDrawing::Draw
 
 		if(name2DElem==YSTRUE)
 		{
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(itm->dat.searchKey);
+#endif
 		}
 
 		if(drawPset!=YSTRUE && itm->dat.t==Ys2DDrawingElement::POINTS)
@@ -1056,7 +1057,9 @@ void YsElevationGrid::Draw(
 				{
 					unsigned name;
 					name=(j*(nx+1)+i)*2+k;
+#ifndef YSFLIGHT_VITA_NATIVE
 					glLoadName(name);
+#endif
 				}
 
 				YsVec3 nom[3];
@@ -1481,7 +1484,9 @@ void YsElevationGrid::Draw(
 				name=j*(nx+1)+i;
 				x=double(i)*xWid;
 				z=double(j)*zWid;
+#ifndef YSFLIGHT_VITA_NATIVE
 				glLoadName(name);
+#endif
 				glBegin(GL_POINTS);
 				glVertex3d(x,node[name].y,z);
 				glEnd();
@@ -1491,7 +1496,9 @@ void YsElevationGrid::Draw(
 
 	if(nameElvGridFace==YSTRUE || nameElvGridNode==YSTRUE)
 	{
+#ifndef YSFLIGHT_VITA_NATIVE
 		glLoadName(0xffffffff);
+#endif
 	}
 
 	if(drawBbx==YSTRUE)
@@ -2802,7 +2809,9 @@ void YsScenery::Draw
 	YsListItem <YsScenery> *scn=NULL;
 	while((scn=scnList.FindNext(scn))!=NULL)
 	{
+#ifndef YSFLIGHT_VITA_NATIVE
 		glLoadName(scn->dat.searchKey);
+#endif
 		scn->dat.Draw(wire,fill,drawBbx,drawShrink,drawShl,drawEvg,drawSbd,drawRgn,drawGndObj,drawAir,drawPst,drawScn);
 	}
 	glPopMatrix();
@@ -2855,7 +2864,9 @@ void YsScenery::DrawSingle(
 		while((shl=shlList.FindNext(shl))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(shl->dat.searchKey);
+#endif
 			YsGlMulMatrix(shl->dat.pos,shl->dat.att);
 			shl->dat.Draw(wire,fill,drawBbx);
 			glPopMatrix();
@@ -2868,7 +2879,9 @@ void YsScenery::DrawSingle(
 		while((evg=evgList.FindNext(evg))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(evg->dat.searchKey);
+#endif
 			YsGlMulMatrix(evg->dat.pos,evg->dat.att);
 			evg->dat.evg.Draw(plgColorScale,YSFALSE,wire,fill,drawBbx,drawShrink,YSFALSE,YSFALSE);
 			glPopMatrix();
@@ -2881,7 +2894,9 @@ void YsScenery::DrawSingle(
 		while((drw=sbdList.FindNext(drw))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(drw->dat.searchKey);
+#endif
 			YsGlMulMatrix(drw->dat.pos,drw->dat.att);
 			drw->dat.drw.Draw(plgColorScale,linColorScale,pntColorScale,YSTRUE,YSFALSE,wire,fill,drawBbx,YSFALSE,-1.0);
 			glPopMatrix();
@@ -2894,7 +2909,9 @@ void YsScenery::DrawSingle(
 		while((rgn=rgnList.FindNext(rgn))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(rgn->dat.searchKey);
+#endif
 			YsGlMulMatrix(rgn->dat.pos,rgn->dat.att);
 			YsScenery::GlSetColor(YsThreeBitColor(rgn->dat.id%8));
 			rgn->dat.Draw();
@@ -2908,7 +2925,9 @@ void YsScenery::DrawSingle(
 		while((gnd=gndList.FindNext(gnd))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(gnd->dat.searchKey);
+#endif
 			YsGlMulMatrix(gnd->dat.pos,gnd->dat.att);
 			gnd->dat.Draw(wire,fill,drawBbx);
 			glPopMatrix();
@@ -2921,7 +2940,9 @@ void YsScenery::DrawSingle(
 		while(NULL!=(air=airList.FindNext(air)))
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(air->dat.searchKey);
+#endif
 			YsGlMulMatrix(air->dat.pos,air->dat.att);
 			air->dat.Draw(wire,fill,drawBbx);
 			glPopMatrix();
@@ -2934,7 +2955,9 @@ void YsScenery::DrawSingle(
 		while((pst=pstList.FindNext(pst))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(pst->dat.searchKey);
+#endif
 			YsGlMulMatrix(pst->dat.pos,pst->dat.att);
 			pst->dat.Draw();
 			glPopMatrix();
@@ -2979,7 +3002,9 @@ void YsScenery::DrawMapSingle(YSBOOL wire,YSBOOL fill,YSBOOL drawBbx)
 	while((drw=mapList.FindNext(drw))!=NULL)
 	{
 		glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 		glLoadName(drw->dat.searchKey);
+#endif
 		YsGlMulMatrix(drw->dat.pos,drw->dat.att);
 		drw->dat.drw.Draw(plgColorScale,linColorScale,pntColorScale,YSTRUE,YSTRUE,wire,fill,drawBbx,YSFALSE,-1.0);
 		glPopMatrix();
@@ -3203,7 +3228,9 @@ void YsScenery::DrawMapVisual
 					shlTfm.RotateZY(mapDrawingInfo.mapPtr->att.p());
 					shlTfm.RotateXY(mapDrawingInfo.mapPtr->att.b());
 
+#ifndef YSFLIGHT_VITA_NATIVE
 					glLoadName(mapDrawingInfo.mapPtr->searchKey);
+#endif
 
 					GLfloat glMat[16];
 					shlTfm.GetOpenGlCompatibleMatrix(glMat);
@@ -3242,7 +3269,9 @@ void YsScenery::DrawAxis(
 		YsScenery::GlSetColor(YsDarkYellow());
 		glPushMatrix();
 		YsGlMulMatrix(scn->dat.pos,scn->dat.att);
+#ifndef YSFLIGHT_VITA_NATIVE
 		glLoadName(scn->dat.searchKey);
+#endif
 		if(drawScn==YSTRUE)
 		{
 			YsGlDrawAxis(axsSize);
@@ -3292,7 +3321,9 @@ void YsScenery::DrawAxisSingle(
 		while((drw=mapList.FindNext(drw))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(drw->dat.searchKey);
+#endif
 			YsGlMulMatrix(drw->dat.pos,drw->dat.att);
 			YsGlDrawAxis(axsSize);
 			glPopMatrix();
@@ -3308,7 +3339,9 @@ void YsScenery::DrawAxisSingle(
 		while((shl=shlList.FindNext(shl))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(shl->dat.searchKey);
+#endif
 			YsGlMulMatrix(shl->dat.pos,shl->dat.att);
 			YsGlDrawAxis(axsSize);
 			glPopMatrix();
@@ -3322,7 +3355,9 @@ void YsScenery::DrawAxisSingle(
 		while((evg=evgList.FindNext(evg))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(evg->dat.searchKey);
+#endif
 			YsGlMulMatrix(evg->dat.pos,evg->dat.att);
 			YsGlDrawAxis(axsSize);
 			glPopMatrix();
@@ -3336,7 +3371,9 @@ void YsScenery::DrawAxisSingle(
 		while((drw=sbdList.FindNext(drw))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(drw->dat.searchKey);
+#endif
 			YsGlMulMatrix(drw->dat.pos,drw->dat.att);
 			YsGlDrawAxis(axsSize);
 			glPopMatrix();
@@ -3350,7 +3387,9 @@ void YsScenery::DrawAxisSingle(
 		while((rgn=rgnList.FindNext(rgn))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(rgn->dat.searchKey);
+#endif
 			YsGlMulMatrix(rgn->dat.pos,rgn->dat.att);
 			YsScenery::GlSetColor(YsThreeBitColor(rgn->dat.id%8));
 			YsGlDrawAxis(axsSize);
@@ -3364,7 +3403,9 @@ void YsScenery::DrawAxisSingle(
 		while((gnd=gndList.FindNext(gnd))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(gnd->dat.searchKey);
+#endif
 			YsGlMulMatrix(gnd->dat.pos,gnd->dat.att);
 			YsScenery::GlSetColor(YsThreeBitColor(gnd->dat.iff+1));
 			YsGlDrawAxis(axsSize);
@@ -3378,7 +3419,9 @@ void YsScenery::DrawAxisSingle(
 		while((air=airList.FindNext(air))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(air->dat.searchKey);
+#endif
 			YsGlMulMatrix(air->dat.pos,air->dat.att);
 			YsScenery::GlSetColor(YsThreeBitColor(air->dat.iff+1));
 			YsGlDrawAxis(axsSize);
@@ -3392,7 +3435,9 @@ void YsScenery::DrawAxisSingle(
 		while((pst=pstList.FindNext(pst))!=NULL)
 		{
 			glPushMatrix();
+#ifndef YSFLIGHT_VITA_NATIVE
 			glLoadName(pst->dat.searchKey);
+#endif
 			YsGlMulMatrix(pst->dat.pos,pst->dat.att);
 			YsScenery::GlSetColor(YsGreen());
 			YsGlDrawAxis(axsSize);
@@ -3599,7 +3644,9 @@ void YsScenery::Draw2DDrawingElement
 		{
 			for(i=0; i<itm->pnt.GetN(); i++)
 			{
+#ifndef YSFLIGHT_VITA_NATIVE
 				glLoadName(i);
+#endif
 				glBegin(GL_POINTS);
 				if(mapMode==YSTRUE)
 				{

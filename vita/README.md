@@ -53,3 +53,6 @@ On Vita, the original object-linear ground texture coordinates (S=0.025*x, T=0.0
 
 ## B011 — repair 3 failing full-target sources
 B010 compiled 324/327 ARM translation units; failures were missing <cstdio> in native startup diagnostics and unavailable dirent::d_ino in two upstream Unix file enumerators. Apply checked adaptations to pinned upstream only for native build, including stat error checks, closedir and extension bounds. The full native gate now skips redundant host compilation (the independent original-linux job still verifies the desktop executable), uses -O1 for faster bootstrap and optionally caches objects. No emulator or VPK claim until gates pass.
+
+## B012 — full linker repairs
+B011 compiled 327/327 original and dependency ARM translation units. Link failed on duplicate GLU priority queue symbols (priorityq.c incorporates heap implementation), X11 clipboard, legacy scenery selection names, scalar material and desktop depth-only framebuffer. B012 links the queue once, uses a process-local clipboard, removes editor-only selection names on Vita without removing geometry, uses scalar shininess and reports depth-only FBOs unsupported. A compiled VPK is retained separately from the emulator-approved artifact; no public release. Audio is still silent and native text input is unavailable.

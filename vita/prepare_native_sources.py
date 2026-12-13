@@ -24,3 +24,20 @@ patch("public/src/ysport/src/linux/ysunixfileinfo.cpp",[
     ("stat(ful,&st);","if(0!=stat(ful,&st)) continue;"),
     ("\n\treturn YSOK;\n}","\n\tclosedir(dp);\n\treturn YSOK;\n}"),
 ])
+# Desktop depth-only FBOs are not available through the VitaGL GL1 backend.
+# Return an explicit error to the caller rather than fabricate a working FBO.
+p=Path("public/src/ystexturemanager/src/gl/ystexturemanager_gl.cpp")
+c=p.read_text()
+a=c.index("/* static */ YSRESULT YsTextureManager::CreateDepthMapRenderTarget(")
+b=c.index("/* static */ YSBOOL YsTextureManager::IsTextureReady(",a)
+original=c[a:b]
+assert "glDrawBuffer(GL_NONE);" in original
+p.write_text(c[:a]+"""/* static */ YSRESULT YsTextureManager::CreateDepthMapRenderTarget(ActualTexture *texPtr,int wid,int hei)
+{
+    (void)texPtr; (void)wid; (void)hei;
+    printf("Vita GL1: depth-only render targets unavailable\\n");
+    return YSERR;
+}
+
+"""+c[b:])
+print("VITA source compatibility:",p)

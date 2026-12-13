@@ -125,7 +125,7 @@ jobs:
       - name: Compile original system font and native storage adapters for ARM
         run: |
           mkdir -p build-vita
-          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk:2026.08 sh -ec '
+          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk@sha256:f31005ae80c9711f6d197a0126e3a5917c758e01a65c022fd52bce49ef54b97f sh -ec '
             vdpm freetype
             arm-vita-eabi-g++ -std=c++17 -O2 -Wall -Wextra -Ipublic/src/yssystemfont/src -I"$VITASDK/arm-vita-eabi/include/freetype2" -c vita/ys_system_font.cpp -o build-vita/system-font.o
             arm-vita-eabi-g++ -std=c++17 -O2 -Wall -Wextra -Ipublic/src/ysport/src -Ipublic/src/ysclass/src -c vita/ys_special_path.cpp -o build-vita/special-path.o
@@ -152,42 +152,59 @@ jobs:
           curl -fsSL --retry 3 https://archive.mesa3d.org/glu/glu-9.0.3.tar.xz -o glu.tar.xz
           echo 'bd43fe12f374b1192eb15fe20e45ff456b9bc26ab57f0eee919f96ca0f8a330f  glu.tar.xz' | sha256sum -c -
           tar xf glu.tar.xz
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: .vita-ccache
           key: vita-full-ccache-b011-${{ github.sha }}
           restore-keys: vita-full-ccache-b011-
       - name: Compile and link the original complete simulator (not a probe)
         run: |
-          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk:2026.08 sh -ec '
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk@sha256:f31005ae80c9711f6d197a0126e3a5917c758e01a65c022fd52bce49ef54b97f sh -ec '
             vdpm vitaGL
             vdpm vitaShaRK
             vdpm freetype
             vdpm libpng
             vdpm libjpeg-turbo
             vdpm bzip2
+            if ! command -v ccache >/dev/null; then
+              if command -v apk >/dev/null; then apk add --no-cache ccache || true; fi
+              if ! command -v ccache >/dev/null && command -v apt-get >/dev/null; then apt-get update && apt-get install -y ccache || true; fi
+              if ! command -v ccache >/dev/null && command -v pacman >/dev/null; then pacman -S --noconfirm ccache || true; fi
+            fi
             if command -v ccache >/dev/null; then
               export CCACHE_DIR="$PWD/.vita-ccache" CCACHE_MAXSIZE=800M YSFLIGHT_CCACHE=1
               mkdir -p "$CCACHE_DIR"
             fi
             python3 vita/build_full_native.py build-full-host native-report/arm glu-9.0.3 native-report/gl-headers
           '
+      - name: Save compilation cache even if native link fails
+        if: always() && hashFiles('.vita-ccache/**') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .vita-ccache
+          key: vita-full-ccache-b011-${{ github.sha }}
       - name: Convert linked ARM executable into a native SELF
         run: |
-          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk:2026.08 sh -ec '
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk@sha256:f31005ae80c9711f6d197a0126e3a5917c758e01a65c022fd52bce49ef54b97f sh -ec '
             vita-elf-create native-report/arm/ysflight32_gl1.elf native-report/arm/ysflight32_gl1.velf
             vita-make-fself -c -s native-report/arm/ysflight32_gl1.velf native-report/arm/eboot.bin
-            vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=YSFL00001 -s APP_VER=00.11 "YSFLIGHT Vita" native-report/arm/param.sfo
+            vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=YSFL00001 -s APP_VER=00.12 "YSFLIGHT Vita" native-report/arm/param.sfo
           '
       - name: Package original aircraft, scenery, and resources
         run: |
           sudo apt-get install -y fonts-dejavu-core
           python3 vita/package_native.py native-report/arm native-report/dist
+      - name: Retain compiled VPK separately (not emulator validated)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSFLIGHT-B012-COMPILED-UNVALIDATED
+          path: native-report/dist/*
+          if-no-files-found: error
       - name: Install Vita3K laboratory runtime
         run: |
           sudo apt-get install -y xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libasound2t64 imagemagick
       - name: Execute exact original VPK in Vita3K menu and flight
-        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B011-internal.vpk native-report/vita3k
+        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B012-internal.vpk native-report/vita3k
       - name: Retain VPK only after actual native menu and flight tests
         if: success()
         uses: actions/upload-artifact@v4
