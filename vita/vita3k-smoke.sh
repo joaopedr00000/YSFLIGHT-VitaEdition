@@ -84,19 +84,43 @@ kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;pid=""
 # Fresh process runs the same installed game through the original YFS loader.
 touch "$native/lab-flight";rm -f "$native/native.log"
 "$emu" --frontend sdl --backend-renderer Vulkan --installed-path YSFL00001 > "$report/flight-emulator.log" 2>&1 & pid=$!
+# A YFS mission starts in CENTERJOYSTICK, not RUNNING. Send actual
+# controller/touch input through the emulator, never modify simState or time.
+confirmed=0
 for i in $(seq 1 300);do
     kill -0 "$pid" 2>/dev/null||break
-    if [[ -f "$native/native.log" ]] && [[ "$(grep -c '^FLIGHT_FRAME ' "$native/native.log"||true)" -ge 3 ]];then break;fi
+    if [[ -f "$native/native.log" ]] && grep -q '^FLIGHT_FRAME ' "$native/native.log"; then
+        if [[ "$confirmed" == 0 ]]; then
+            import -window root "$report/flight-before-input.png"
+            echo "Sending touch and Cross keyboard mappings to the original center-joystick dialog"
+            confirmed=1
+        fi
+        if python3 - "$native/native.log" <<'PY'
+import re,sys
+frames=[(int(f),float(t)) for f,t in re.findall(r"^FLIGHT_FRAME frames=(\d+) time=(\S+)",open(sys.argv[1]).read(),re.M)]
+running=[(f,t) for f,t in frames if t>0]
+sys.exit(not(len(running)>=3 and running[-1][1]-running[0][1]>=2.0))
+PY
+        then break;fi
+        # Retry only while the simulation time is still zero. Center click
+        # is mapped to Vita front touch; default Cross is X or K by version.
+        if ! grep -Eq '^FLIGHT_FRAME .*time=([1-9][0-9]*\.|0\.[0-9]*[1-9])' "$native/native.log";then
+            xdotool mousemove 640 400 mousedown 1; sleep 0.25; xdotool mouseup 1
+            xdotool keydown x; sleep 0.25; xdotool keyup x
+            xdotool keydown k; sleep 0.25; xdotool keyup k
+        fi
+    fi
     sleep 1
 done
 if [[ -f "$native/native.log" ]];then cp "$native/native.log" "$report/flight-native.log";fi
+import -window root "$report/flight.png" || true
 kill -0 "$pid" 2>/dev/null
 python3 - "$report/flight-native.log" <<'PY'
 import re,sys
-frames=[(int(f),float(t)) for f,t in re.findall(r"^FLIGHT_FRAME frames=(\d+) time=(\S+)",open(sys.argv[1]).read(),re.M)]
-assert len(frames)>=3
-assert frames[-1][0]>frames[0][0] and frames[-1][1]>frames[0][1]
-print("VITA3K PASS original mission frames and simulation time advance",frames[0],frames[-1])
+frames=[(int(f),float(t),float(x),float(y),float(z)) for f,t,x,y,z in re.findall(r"^FLIGHT_FRAME frames=(\d+) time=(\S+) x=(\S+) y=(\S+) z=(\S+)",open(sys.argv[1]).read(),re.M)]
+running=[f for f in frames if f[1]>0]
+assert len(running)>=3, "Original mission never reached active simulation after input"
+assert running[-1][0]>running[0][0] and running[-1][1]-running[0][1]>=2.0, running
+print("VITA3K PASS original mission frames and simulation time advance",running[0],running[-1])
 PY
-import -window root "$report/flight.png"
 # A passing boot/flight smoke is not full stability or control validation.
