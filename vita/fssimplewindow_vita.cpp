@@ -70,7 +70,7 @@ void FsOpenWindow(const FsOpenWindowOption &)
         YsVitaMemoryReport("before_vitagl",false);
         // vglInitExtended returns whether a resolution fallback occurred, not success.
         if(!fsOpenGLContextCreationCallBack || !fsOpenGLContextCreationCallBack(fsOpenGLContextCreationCallBackParam))
-            vglInitExtended(8*1024*1024,W,H,96*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
+            vglInitExtended(8*1024*1024,W,H,64*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
         YsVitaMemoryReport("after_vitagl",true);
         vglWaitVblankStart(GL_TRUE);
         sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
@@ -133,7 +133,7 @@ int FsGetMouseEvent(int &l,int &m,int &r,int &x,int &y)
 void FsSetMousePosition(int x,int y){mx=std::max(0,std::min(W-1,x));my=std::max(0,std::min(H-1,y));}
 int FsGetNumCurrentTouch(){return touchCount;}
 const FsVec2i *FsGetCurrentTouch(){return touchCount?touches:nullptr;}
-void FsSwapBuffers(){if(open && (!fsSwapBuffersHook || !fsSwapBuffersHook(fsSwapBuffersHookParam))){vglSwapBuffers(GL_FALSE);++presented;}}
+void FsSwapBuffers(){if(open && (!fsSwapBuffersHook || !fsSwapBuffersHook(fsSwapBuffersHookParam))){vglSwapBuffers(GL_TRUE);++presented;}}
 unsigned long long YsVitaPresentedFrames(){return presented;}
 void FsSleep(int ms){while(ms>0){int chunk=std::min(ms,1000);sceKernelDelayThread(chunk*1000);ms-=chunk;}}
 long long FsSubSecondTimer(){return sceKernelGetProcessTimeWide()/1000;}
