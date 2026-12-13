@@ -27,3 +27,9 @@ Native FsSimpleWindow backend source added (vitaGL 960x544 context, buffer swap,
 
 ## B004
 B002 built the complete Linux GL1 executable successfully (100%). Its command-line help printed the version and parameters, but the job was marked failed because upstream intentionally exits 1 for -help. Validate both that exact exit code and output, not just exit status. B003 native Vita window translation unit compiled successfully. Neither result is an emulator or flight test.
+
+## B005 — original ARM object integration
+- Native game-platform bridge adapts the original FsPollJoystick path, preserving calibrated axes, buttons and POV, with successful polls returning YSOK. This is not yet linked into the executable.
+- Seven scalar/vector fixed-function GL adapters; no fake implementations for rasterization or GLU tessellation.
+- New cross-compile gate uses the original CMake include graph to compile actual simulator engine objects. Failure is intentional when a source is not yet portable; diagnostics identify exact files. No VPK or emulator claim.
+- Reference for the future full runtime gate: CelestiaVita vita/vita3k-smoke.sh (isolated Xvfb, official emulator/firmware, actual frame markers). Keep BSD and GPL source separated; no Celestia engine code imported.

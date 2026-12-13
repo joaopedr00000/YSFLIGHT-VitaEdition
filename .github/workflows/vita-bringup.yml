@@ -66,9 +66,41 @@ jobs:
           docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de sh -ec '
             arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Ipublic/src/fssimplewindow/src -Ibuild-vitagl/source -c vita/fssimplewindow_vita.cpp -o build-vita/fssimplewindow_vita.o
             arm-vita-eabi-readelf -h build-vita/fssimplewindow_vita.o
+            arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Ibuild-vitagl/source -c vita/gl_scalar_compat.cpp -o build-vita/gl_scalar_compat.o
+            arm-vita-eabi-readelf -h build-vita/gl_scalar_compat.o
           '
       - uses: actions/upload-artifact@v4
         with:
           name: vitaGL-api-inventory
           path: gl-audit.json
           if-no-files-found: error
+
+  original-arm-objects:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure original simulator for source and include inventory
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglu1-mesa-dev mesa-common-dev libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libfontconfig1-dev python-is-python3
+          git clone https://github.com/captainys/public.git public
+          git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
+          cmake -S src -B build-arm-inventory -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          mkdir -p vita-report/gl-headers
+          cp -r /usr/include/GL vita-report/gl-headers/
+          if test -d /usr/include/KHR; then cp -r /usr/include/KHR vita-report/gl-headers/; fi
+      - name: Cross-compile real simulator objects and native platform bridge
+        run: |
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk@sha256:670d6569aac2e316195372568adde3a9ce2d84aae600167321dbfab4fa7993de sh -ec '
+            python3 vita/compile_arm_objects.py build-arm-inventory/compile_commands.json vita-report/objects vita-report/gl-headers
+          '
+      - name: Collect exact source-level failures (not a game VPK)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-arm-object-diagnostics
+          path: |
+            vita-report/objects/*.log
+            vita-report/objects/arm-object-report.json
+          if-no-files-found: warn
