@@ -47,3 +47,6 @@ Only after the real ARM ELF links, convert it into SELF, package the original ru
 
 ## B009 — raster compatibility
 Added real screen-space rendering for legacy raster positioning, bitmap glyphs and RGB/RGBA pixel images, with virtual font lists independent of the vitaGL native list limit. Supports original unsigned-byte font calls and bitmap alignment; other display-list and pixel modes remain limited. Compile and Vita3K graphics validation are required before claiming visual parity. No public release.
+
+## B010 — explicit ground UVs
+On Vita, the original object-linear ground texture coordinates (S=0.025*x, T=0.025*z) are evaluated per vertex. This avoids desktop-only texture generation without removing the ground texture. Scalar shininess uses glMaterialf. Desktop ground rendering is unchanged. Pending full ARM link and emulator verification.

@@ -128,6 +128,7 @@ void FsInitializeOpenGL(void)
 
 	YsBitmap bmp;
 
+#ifndef YSFLIGHT_VITA_NATIVE
 	const double tsc=0.025;
 	double texGenParamS[4]={tsc,0.0,0.0,0.0};
 	double texGenParamT[4]={0.0,0.0,tsc,0.0};
@@ -135,6 +136,7 @@ void FsInitializeOpenGL(void)
 	glTexGeni(GL_T,GL_TEXTURE_GEN_MODE,GL_OBJECT_LINEAR);
 	glTexGendv(GL_S,GL_OBJECT_PLANE,texGenParamS);
 	glTexGendv(GL_T,GL_OBJECT_PLANE,texGenParamT);
+#endif
 
 	GLfloat amb[]={0.0F,0.0F,0.0F,1.0F};
 	glLightModelfv(GL_LIGHT_MODEL_AMBIENT,amb);
@@ -233,8 +235,7 @@ static void FsResetMaterial(void)
 	glMaterialfv(GL_FRONT_AND_BACK,GL_EMISSION,zero);
 	glMaterialfv(GL_FRONT_AND_BACK,GL_SPECULAR,zero);
 
-	int shininess[1]={0};
-	glMaterialiv(GL_FRONT_AND_BACK,GL_SHININESS,shininess);
+	glMaterialf(GL_FRONT_AND_BACK,GL_SHININESS,0.0f);
 }
 
 void FsSetPointLight(const YsVec3 &cameraPosition,const YsVec3 &lightPosition,FSENVIRONMENT env)

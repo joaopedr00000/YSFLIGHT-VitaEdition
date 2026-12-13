@@ -282,8 +282,10 @@ void FsGroundSky::DrawGroundMesh(const YsVec3 &pos,const YsAtt3 &att,const YsCol
 
 		texUnitPtr->Bind();
 
+#ifndef YSFLIGHT_VITA_NATIVE
 		glEnable(GL_TEXTURE_GEN_S);
 		glEnable(GL_TEXTURE_GEN_T);
+#endif
 		glEnable(GL_TEXTURE_2D);
 
 		YsVec3 org;
@@ -305,6 +307,9 @@ void FsGroundSky::DrawGroundMesh(const YsVec3 &pos,const YsAtt3 &att,const YsCol
 				x1=xx+x1*scaleFactor;
 				z1=zz+z1*scaleFactor;
 
+#ifdef YSFLIGHT_VITA_NATIVE
+				glTexCoord2f((float)(0.025*x1),(float)(0.025*z1));
+#endif
 				glVertex3i(x1,0,z1);
 
 				x2=xp;
@@ -312,6 +317,9 @@ void FsGroundSky::DrawGroundMesh(const YsVec3 &pos,const YsAtt3 &att,const YsCol
 				x2=xx+x2*scaleFactor;
 				z2=zz+z2*scaleFactor;
 
+#ifdef YSFLIGHT_VITA_NATIVE
+				glTexCoord2f((float)(0.025*x2),(float)(0.025*z2));
+#endif
 				glVertex3i(x2,0,z2);
 			}
 			glEnd();
@@ -319,8 +327,10 @@ void FsGroundSky::DrawGroundMesh(const YsVec3 &pos,const YsAtt3 &att,const YsCol
 
 
 		glDisable(GL_TEXTURE_2D);
+#ifndef YSFLIGHT_VITA_NATIVE
 		glDisable(GL_TEXTURE_GEN_S);
 		glDisable(GL_TEXTURE_GEN_T);
+#endif
 	}
 	else
 	{

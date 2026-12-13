@@ -35,8 +35,7 @@ static inline void FsResetMaterial(void)
 	glMaterialfv(GL_FRONT_AND_BACK,GL_EMISSION,zero);
 	glMaterialfv(GL_FRONT_AND_BACK,GL_SPECULAR,zero);
 
-	int shininess[1]={0};
-	glMaterialiv(GL_FRONT_AND_BACK,GL_SHININESS,shininess);
+	glMaterialf(GL_FRONT_AND_BACK,GL_SHININESS,(GLfloat)(0));
 #endif
 }
 
