@@ -10,6 +10,7 @@ pid=""
 cleanup(){
     if [[ -n "$pid" ]];then kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;fi
     find "$work" -type f -iname 'Vita3K.log' -exec cp {} "$report/" \; || true
+    if [[ -f "${native:-/nonexistent}/audio.log" ]];then cp "$native/audio.log" "$report/audio.log";fi
     for log in "$report/menu-emulator.log" "$report/flight-emulator.log" "$report/menu-native.log" "$report/flight-native.log"; do
         if [[ -f "$log" ]]; then echo "=== $(basename "$log") ==="; tail -n 60 "$log"; fi
     done
@@ -70,7 +71,7 @@ if [[ ! -s "$vitafs/ur0/data/libshacccg.suprx" && ! -s "$vitafs/ur0/data/externa
     echo "188adb8c34c3983d63244c32d981fd7b518a8dcfd200f5886233fface6b5fa40  $module" | sha256sum -c -
     test "$(stat -c %s "$module")" -eq 3407920
 fi
-"$emu" --frontend sdl --backend-renderer Vulkan "$vpk" > "$report/menu-emulator.log" 2>&1 & pid=$!
+"$emu" --frontend sdl --backend-renderer "${YSFLIGHT_VITA3K_RENDERER:-Vulkan}" "$vpk" > "$report/menu-emulator.log" 2>&1 & pid=$!
 for i in $(seq 1 240);do
     kill -0 "$pid" 2>/dev/null||break
     if [[ -f "$native/native.log" ]] && [[ "$(grep -c '^MENU_FRAME ' "$native/native.log"||true)" -ge 3 ]];then break;fi
@@ -83,7 +84,7 @@ import -window root "$report/menu.png"
 kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;pid=""
 # Fresh process runs the same installed game through the original YFS loader.
 touch "$native/lab-flight";rm -f "$native/native.log"
-"$emu" --frontend sdl --backend-renderer Vulkan --installed-path YSFL00001 > "$report/flight-emulator.log" 2>&1 & pid=$!
+"$emu" --frontend sdl --backend-renderer "${YSFLIGHT_VITA3K_RENDERER:-Vulkan}" --installed-path YSFL00001 > "$report/flight-emulator.log" 2>&1 & pid=$!
 # A YFS mission starts in CENTERJOYSTICK, not RUNNING. Send actual
 # controller/touch input through the emulator, never modify simState or time.
 confirmed=0

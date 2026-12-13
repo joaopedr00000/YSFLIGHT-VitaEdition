@@ -1615,6 +1615,10 @@ void FsControlAssignment::SetDefault(int primaryJoyId)
 	CleanUp();
 
 	SetDefaultKeyAssign();
+#ifdef YSFLIGHT_VITA_NATIVE
+    SetDefaultGamePad(primaryJoyId);
+    return;
+#endif
 
 	AddAxisAssignment(primaryJoyId,0,FSAXF_AILERON,YSFALSE);
 	AddAxisAssignment(primaryJoyId,1,FSAXF_ELEVATOR,YSFALSE);

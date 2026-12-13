@@ -39,11 +39,10 @@ mainobjs=[resolve(cwd,a) for a in linkargs if a.endswith((".o",".obj"))]
 libs=list(dict.fromkeys(resolve(cwd,a) for a in linkargs if a.endswith(".a") and resolve(cwd,a).is_relative_to(host)))
 assert mainobjs and len(libs)>10, (mainobjs,libs)
 assert all(lib in archive_map for lib in libs), [str(x) for x in libs if x not in archive_map]
-# Native backend substitutions. The original Android sound backend is silent
-# and used only for this offline bootstrap; sound must be implemented later.
+# Native platform and sound backend substitutions; desktop speech remains unavailable.
 mapping={
 "src/platform/linux/fsglx.cpp":"src/platform/vita/fsplatform.cpp",
-"src/platform/linux/fsairsound.cpp":"src/platform/android/fsairsound.cpp",
+"src/platform/linux/fsairsound.cpp":"src/platform/vita/fsairsound.cpp",
 "src/ysjoystick/src/linux/ysjoyreader.cpp":"src/ysjoystick/src/vita/ysjoyreader.cpp",
 "public/src/fssimplewindow/src/glx/fsglxwrapper.cpp":"vita/fssimplewindow_vita.cpp",
 "public/src/fssimplewindow/src/glx/fsglxkeymap.cpp":None,
@@ -114,7 +113,7 @@ elf=out/"ysflight32_gl1.elf"
 # Static archive group preserves the original graph and resolves its cycles.
 cmd=["arm-vita-eabi-g++","-Wl,-q",*[ "-Wl,--wrap="+s for s in ("glGetIntegerv","glPixelStorei","glGenLists","glNewList","glEndList","glDeleteLists","glListBase","glCallList","glCallLists")],"-Wl,--gc-sections","-Wl,--defsym=__sce_headroom=0x4000","-Wl,-Map="+str(out/"native.map"),"-o",elf,*mainnative,*extra,"-Wl,--start-group",*archives,
     "-lvitaGL","-lvitashark","-lSceShaccCgExt","-lmathneon","-lfreetype","-lpng","-ljpeg","-lbz2","-lz","-Wl,--whole-archive","-lpthread","-Wl,--no-whole-archive","-lm","-Wl,--end-group",
-    "-lSceAppMgr_stub","-lSceAppUtil_stub","-lSceCtrl_stub","-lSceCommonDialog_stub","-lSceDisplay_stub","-lSceGxm_stub","-lSceShaccCg_stub","-lSceSysmodule_stub","-lSceSysmem_stub","-lScePower_stub","-lSceTouch_stub","-lSceRtc_stub","-lSceNet_stub","-lSceNetCtl_stub","-lSceIofilemgr_stub","-lSceLibKernel_stub","-lSceKernelDmacMgr_stub","-ltaihen_stub"]
+    "-lSceAudio_stub","-lSceAppMgr_stub","-lSceAppUtil_stub","-lSceCtrl_stub","-lSceCommonDialog_stub","-lSceDisplay_stub","-lSceGxm_stub","-lSceShaccCg_stub","-lSceSysmodule_stub","-lSceSysmem_stub","-lScePower_stub","-lSceTouch_stub","-lSceRtc_stub","-lSceNet_stub","-lSceNetCtl_stub","-lSceIofilemgr_stub","-lSceLibKernel_stub","-lSceKernelDmacMgr_stub","-ltaihen_stub"]
 if run(cmd,out/"native-link.log"):
     print((out/"native-link.log").read_text()[-16000:]);sys.exit(1)
 if run(["arm-vita-eabi-readelf","-h",elf],out/"native-elf.txt"):sys.exit(1)
