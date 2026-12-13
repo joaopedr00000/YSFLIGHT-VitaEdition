@@ -5,7 +5,7 @@ An object-only gate; no emulator or link claim. Preserve failures for porting.
 import concurrent.futures, json, os, pathlib, shlex, subprocess, sys
 root=pathlib.Path.cwd()
 db=pathlib.Path(sys.argv[1])
-out=pathlib.Path(sys.argv[2]); out.mkdir(parents=True,exist_ok=True)
+out=pathlib.Path(sys.argv[2]).resolve(); out.mkdir(parents=True,exist_ok=True)
 gl=pathlib.Path(sys.argv[3]).resolve()
 entries=json.loads(db.read_text())
 chosen={}
