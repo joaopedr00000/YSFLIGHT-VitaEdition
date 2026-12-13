@@ -33,3 +33,8 @@ B002 built the complete Linux GL1 executable successfully (100%). Its command-li
 - Seven scalar/vector fixed-function GL adapters; no fake implementations for rasterization or GLU tessellation.
 - New cross-compile gate uses the original CMake include graph to compile actual simulator engine objects. Failure is intentional when a source is not yet portable; diagnostics identify exact files. No VPK or emulator claim.
 - Reference for the future full runtime gate: CelestiaVita vita/vita3k-smoke.sh (isolated Xvfb, official emulator/firmware, actual frame markers). Keep BSD and GPL source separated; no Celestia engine code imported.
+
+## B006 — native paths and system fonts
+- YsSpecialPath backend routes packaged content to app0:/ and writable data to ux0:data/YSFlightVita, without HOME or /proc/self/exe.
+- FreeType implements the upstream font bitmap interface (packed monochrome, grayscale+alpha, RGBA, newline and vertical flip). Host rendering test verifies actual pixels, alpha and reverse orientation; ARM compile is separate. The final VPK must include licensed DejaVuSans.ttf and its license under fonts/.
+- These new sources are not yet wired into a linked original executable. No release.

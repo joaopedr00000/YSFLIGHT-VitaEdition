@@ -104,3 +104,29 @@ jobs:
             vita-report/objects/*.log
             vita-report/objects/arm-object-report.json
           if-no-files-found: warn
+
+  native-font-and-paths:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch original font and file interfaces
+        run: |
+          git clone https://github.com/captainys/public.git public
+          git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
+          sudo apt-get update
+          sudo apt-get install -y libfreetype-dev fonts-dejavu-core
+      - name: Test real bitmap generation with host FreeType
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra -Ipublic/src/yssystemfont/src $(pkg-config --cflags freetype2) '-DYSFLIGHT_FONT_PATH="/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"' vita/ys_system_font.cpp vita/font_test.cpp $(pkg-config --libs freetype2) -o font-test
+          ./font-test
+      - name: Compile original system font and native storage adapters for ARM
+        run: |
+          mkdir -p build-vita
+          docker run --rm -v "$PWD:/work" -w /work vitasdk/vitasdk:2026.08 sh -ec '
+            vdpm freetype
+            arm-vita-eabi-g++ -std=c++17 -O2 -Wall -Wextra -Ipublic/src/yssystemfont/src -I"$VITASDK/arm-vita-eabi/include/freetype2" -c vita/ys_system_font.cpp -o build-vita/system-font.o
+            arm-vita-eabi-g++ -std=c++17 -O2 -Wall -Wextra -Ipublic/src/ysport/src -Ipublic/src/ysclass/src -c vita/ys_special_path.cpp -o build-vita/special-path.o
+            arm-vita-eabi-readelf -h build-vita/system-font.o
+            arm-vita-eabi-readelf -h build-vita/special-path.o
+          '
