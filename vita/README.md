@@ -50,3 +50,6 @@ Added real screen-space rendering for legacy raster positioning, bitmap glyphs a
 
 ## B010 — explicit ground UVs
 On Vita, the original object-linear ground texture coordinates (S=0.025*x, T=0.025*z) are evaluated per vertex. This avoids desktop-only texture generation without removing the ground texture. Scalar shininess uses glMaterialf. Desktop ground rendering is unchanged. Pending full ARM link and emulator verification.
+
+## B011 — repair 3 failing full-target sources
+B010 compiled 324/327 ARM translation units; failures were missing <cstdio> in native startup diagnostics and unavailable dirent::d_ino in two upstream Unix file enumerators. Apply checked adaptations to pinned upstream only for native build, including stat error checks, closedir and extension bounds. The full native gate now skips redundant host compilation (the independent original-linux job still verifies the desktop executable), uses -O1 for faster bootstrap and optionally caches objects. No emulator or VPK claim until gates pass.

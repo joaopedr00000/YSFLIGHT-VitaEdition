@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Apply narrow, checked VitaSDK adaptations to the pinned upstream sources."""
+from pathlib import Path
+def patch(path,changes):
+    p=Path(path)
+    c=p.read_text()
+    for a,b in changes:
+        if c.count(a)!=1:
+            raise RuntimeError(f"{p}: expected exactly one occurrence of {a!r}")
+        c=c.replace(a,b,1)
+    p.write_text(c)
+    print("VITA source compatibility:",p)
+# Vita newlib's dirent has a filename but no Unix inode number. Use the
+# existing filename filters and validate stat() rather than reading garbage.
+# Close directory handles on the successful enumeration path.
+patch("public/src/fsguilib/filedialog/fsguifiledialog_linux.cpp",[
+    ("if(dr->d_ino!=0 && dr->d_name[0]!='.')","if(dr->d_name[0]!='.')"),
+    ("stat(fn,&st);","if(0!=stat(fn,&st)) continue;"),
+    ("if(0==strcmp(filename.Txt()+filename.Strlen()-ext[extIdx].Strlen(),ext[extIdx]))","if(filename.Strlen()>=ext[extIdx].Strlen() && 0==strcmp(filename.Txt()+filename.Strlen()-ext[extIdx].Strlen(),ext[extIdx]))"),
+    ("\n\treturn YSOK;\n}\n// Getting file list <<","\n\tclosedir(dp);\n\treturn YSOK;\n}\n// Getting file list <<"),
+])
+patch("public/src/ysport/src/linux/ysunixfileinfo.cpp",[
+    ('if(0!=de->d_ino && 0!=strcmp(de->d_name,".") && 0!=strcmp(de->d_name,".."))','if(0!=strcmp(de->d_name,".") && 0!=strcmp(de->d_name,".."))'),
+    ("stat(ful,&st);","if(0!=stat(ful,&st)) continue;"),
+    ("\n\treturn YSOK;\n}","\n\tclosedir(dp);\n\treturn YSOK;\n}"),
+])

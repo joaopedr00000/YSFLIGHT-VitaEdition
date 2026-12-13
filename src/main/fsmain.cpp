@@ -14,6 +14,7 @@
 #include <fslazywindow.h>
 #ifdef YSFLIGHT_VITA_NATIVE
 #include <psp2/io/stat.h>
+#include <cstdio>
 #include <cmath>
 extern unsigned long long YsVitaPresentedFrames();
 class FsRunLoop;

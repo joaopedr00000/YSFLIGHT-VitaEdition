@@ -52,7 +52,7 @@ mapping={
 "public/src/ysport/src/linux/ysopenurl.cpp":"vita/ys_open_url.cpp",
 "public/src/yssimplesound/src/linux_alsa/yssimplesound_linux_alsa.cpp":"public/src/yssimplesound/src/nownd/yssimplesound_nownd.cpp",
 }
-flags_common=["-O2","-g0","-ffunction-sections","-fdata-sections","-DYSFLIGHT_VITA_NATIVE=1","-I"+str(gl),"-I"+str(glu/"include"),"-I"+str(sdk/"include/freetype2"),"-I"+str(root/"vita")]
+flags_common=[os.getenv("YSFLIGHT_OPT","-O1"),"-g0","-ffunction-sections","-fdata-sections","-DYSFLIGHT_VITA_NATIVE=1","-I"+str(gl),"-I"+str(glu/"include"),"-I"+str(sdk/"include/freetype2"),"-I"+str(root/"vita")]
 todo={}
 def plan(obj):
     assert obj in db, str(obj)
@@ -97,6 +97,7 @@ def compile_one(item):
     cpp=p.suffix!=".c"
     cmd=["arm-vita-eabi-g++" if cpp else "arm-vita-eabi-gcc","-std=gnu++17" if cpp else "-std=gnu11",*flags_common,*flags,"-c",p,"-o",dest]
     log=out/(dest.name+".log")
+    if os.environ.get("YSFLIGHT_CCACHE")=="1":cmd.insert(0,"ccache")
     rc=run(cmd,log,cwd)
     return {"source":str(p.relative_to(root)),"status":rc,"log":log.name}
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
