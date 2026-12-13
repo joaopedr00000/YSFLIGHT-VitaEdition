@@ -38,3 +38,6 @@ B002 built the complete Linux GL1 executable successfully (100%). Its command-li
 - YsSpecialPath backend routes packaged content to app0:/ and writable data to ux0:data/YSFlightVita, without HOME or /proc/self/exe.
 - FreeType implements the upstream font bitmap interface (packed monochrome, grayscale+alpha, RGBA, newline and vertical flip). Host rendering test verifies actual pixels, alpha and reverse orientation; ARM compile is separate. The final VPK must include licensed DejaVuSans.ttf and its license under fonts/.
 - These new sources are not yet wired into a linked original executable. No release.
+
+## B007 — full native link gate
+The build follows the actual original ysflight64_gl1 CMake archive/object graph, replaces only Vita-specific platform sources, compiles every required object for ARM, compiles the original Mesa GLU tessellator from the pinned 9.0.3 archive, and attempts a real native ELF link against VitaGL/FreeType. Unsupported symbols fail the job; no substitute flight engine. Audio uses the original silent Android backend for this bootstrap only; external browser is explicitly unsupported. Network and missing GL functions remain to validate. No VPK is generated or advertised until linking succeeds. The dependency licenses (including Mesa GLU and font) must accompany any eventual binary.

@@ -130,3 +130,45 @@ jobs:
             arm-vita-eabi-readelf -h build-vita/system-font.o
             arm-vita-eabi-readelf -h build-vita/special-path.o
           '
+
+  full-native-link:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the original target graph and verified GLU sources
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libglu1-mesa-dev mesa-common-dev libasound2-dev libpulse-dev libx11-dev libxrandr-dev libxi-dev libxcursor-dev libxinerama-dev libfontconfig1-dev python-is-python3
+          git clone https://github.com/captainys/public.git public
+          git -C public checkout --detach 64df68e2e8cf2b97202c62556b84c68d1d45126f
+          cmake -S src -B build-full-host -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+          cmake --build build-full-host --target ysflight64_gl1 --parallel 4
+          mkdir -p native-report/gl-headers
+          cp -r /usr/include/GL native-report/gl-headers/
+          if test -d /usr/include/KHR; then cp -r /usr/include/KHR native-report/gl-headers/; fi
+          curl -fsSL --retry 3 https://archive.mesa3d.org/glu/glu-9.0.3.tar.xz -o glu.tar.xz
+          echo 'bd43fe12f374b1192eb15fe20e45ff456b9bc26ab57f0eee919f96ca0f8a330f  glu.tar.xz' | sha256sum -c -
+          tar xf glu.tar.xz
+      - name: Compile and link the original complete simulator (not a probe)
+        run: |
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk:2026.08 sh -ec '
+            vdpm vitaGL
+            vdpm vitaShaRK
+            vdpm freetype
+            vdpm libpng
+            vdpm libjpeg-turbo
+            vdpm bzip2
+            python3 vita/build_full_native.py build-full-host native-report/arm glu-9.0.3 native-report/gl-headers
+          '
+      - name: Retain full native link diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: full-native-link-diagnostics
+          path: |
+            native-report/arm/*.log
+            native-report/arm/*.json
+            native-report/arm/native-elf.txt
+            native-report/arm/native.map
+          if-no-files-found: warn
