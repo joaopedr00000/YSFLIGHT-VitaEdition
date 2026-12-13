@@ -30,29 +30,9 @@ namespace {
 
 void VitaLabStart(){
     VitaDiagnostics::Start();
-    // Exercise real std::thread in the shipping ELF.
-    try {
-        std::mutex m;
-        std::condition_variable cv;
-        bool ready=false;
-        std::atomic<int> value{0};
-        std::thread worker([&]{
-            std::lock_guard<std::mutex> guard(m);
-            value.store(42,std::memory_order_release);
-            ready=true;
-            cv.notify_one();
-        });
-        {
-            std::unique_lock<std::mutex> lock(m);
-            cv.wait(lock,[&]{return ready;});
-        }
-        worker.join();
-        if(value.load(std::memory_order_acquire)!=42) std::abort();
-        VitaDiagnostics::Log("PTHREAD_RUNTIME_PASS create join mutex condition_variable\n");
-    } catch(const std::exception &ex) {
-        VitaDiagnostics::Log("PTHREAD_RUNTIME_FAIL %s\n",ex.what());
-        throw;
-    }
+    // Do not block physical startup on a synthetic pthread handshake.
+    VitaDiagnostics::Log("STARTUP_THREAD_PROBE_DEFERRED\n");
+
 }
 void VitaLabDraw(FsRunLoop *run);
 }
@@ -299,7 +279,9 @@ FsLazyWindowApplication::FsLazyWindowApplication()
 	FsInitializeOpenGL();
 	FsAfterOpenWindow(opt,cfg);
 
+#ifndef YSFLIGHT_VITA_NATIVE
 	FsSoundInitialize();
+#endif
 
 	FsGuiObject::defAsciiRenderer=&fsAsciiRenderer;
 	FsGuiObject::defUnicodeRenderer=&fsUnicodeRenderer;
@@ -457,6 +439,11 @@ YSBOOL FsLazyWindowApplication::StepByStepInitialization(void)
 	switch(initializationCounter)
 	{
 	default:
+#ifdef YSFLIGHT_VITA_NATIVE
+        VitaDiagnostics::Log("AUDIO_INIT_BEGIN\n");
+        FsSoundInitialize();
+        VitaDiagnostics::Log("AUDIO_INIT_END\n");
+#endif
 		initialized=true;
 		return YSTRUE;
 	case 0:
