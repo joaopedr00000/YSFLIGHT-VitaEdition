@@ -56,3 +56,6 @@ B010 compiled 324/327 ARM translation units; failures were missing <cstdio> in n
 
 ## B012 — full linker repairs
 B011 compiled 327/327 original and dependency ARM translation units. Link failed on duplicate GLU priority queue symbols (priorityq.c incorporates heap implementation), X11 clipboard, legacy scenery selection names, scalar material and desktop depth-only framebuffer. B012 links the queue once, uses a process-local clipboard, removes editor-only selection names on Vita without removing geometry, uses scalar shininess and reports depth-only FBOs unsupported. A compiled VPK is retained separately from the emulator-approved artifact; no public release. Audio is still silent and native text input is unavailable.
+
+## B012 package success and emulator-only retest
+Run 49069047819: 326/326 objects, full native ARM ELF linked, SELF generated, 981-file VPK 11591329 bytes. SHA256 a0ee3455781d0b441c0e072922b23c9ffb32447f1befd72b50c595ab387d72d1. Vita3K reached original startup and loaded UI language but crashed after failing to load libshacccg.suprx. Retest uses the exact same VPK, verifies its hash and installs the verified PSM shader compiler only into disposable emulator storage. No firmware or shader compiler in distributed artifacts. No claim of flight success until the actual gate passes.

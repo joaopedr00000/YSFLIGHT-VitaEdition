@@ -1,0 +1,48 @@
+name: Vita3K retest of exact compiled VPK
+on:
+  push:
+    branches: ['vita/bringup']
+    paths:
+      - 'vita/vita3k-smoke.sh'
+      - '.github/workflows/vita3k-retest.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retest-B012:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: YSFLIGHT-B012-COMPILED-UNVALIDATED
+          run-id: 49069047819
+          github-token: ${{ github.token }}
+          path: native-report/dist
+      - name: Verify exact B012 VPK and native executable
+        run: |
+          cd native-report/dist
+          sha256sum -c YSFLIGHT-Vita-B012-internal.vpk.sha256
+          echo 'a0ee3455781d0b441c0e072922b23c9ffb32447f1befd72b50c595ab387d72d1  YSFLIGHT-Vita-B012-internal.vpk' | sha256sum -c -
+          unzip -tq YSFLIGHT-Vita-B012-internal.vpk
+      - name: Install emulator runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libasound2t64 imagemagick
+      - name: Execute exact B012 in Vita3K with verified PSM runtime
+        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B012-internal.vpk native-report/vita3k
+      - name: Retain VPK only after actual menu and flight checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSFLIGHT-B012-VITA3K-PASS
+          path: native-report/dist/*
+          if-no-files-found: error
+      - name: Retain exact emulator logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: B012-emulator-retest-diagnostics
+          path: native-report/vita3k/
+          if-no-files-found: warn

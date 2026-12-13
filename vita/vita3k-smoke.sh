@@ -10,6 +10,9 @@ pid=""
 cleanup(){
     if [[ -n "$pid" ]];then kill "$pid" 2>/dev/null||true;wait "$pid" 2>/dev/null||true;fi
     find "$work" -type f -iname 'Vita3K.log' -exec cp {} "$report/" \; || true
+    for log in "$report/menu-emulator.log" "$report/flight-emulator.log" "$report/menu-native.log" "$report/flight-native.log"; do
+        if [[ -f "$log" ]]; then echo "=== $(basename "$log") ==="; tail -n 60 "$log"; fi
+    done
     rm -rf "$work"
 }
 trap cleanup EXIT
@@ -55,10 +58,17 @@ vitafs="$(dirname "$vs")"
 test -n "$(find "$vitafs/vs0" -type f -print -quit)"
 test -n "$(find "$vitafs/sa0" -type f -print -quit)"
 native="$vitafs/ux0/data/YSFlightVita";mkdir -p "$native"
-# Runtime shader compiler is required by VitaGL; operator-supplied module only,
-# never included in the game or artifacts. Failure is an explicit lab blocker.
+# Runtime shader compiler is required by VitaGL. Install only in this isolated emulator.
+# Never include it in the game or diagnostic artifacts.
 if [[ -n "${VITA_SHADER_COMPILER:-}" ]];then
     mkdir -p "$vitafs/ur0/data";cp "$VITA_SHADER_COMPILER" "$vitafs/ur0/data/libshacccg.suprx"
+fi
+if [[ ! -s "$vitafs/ur0/data/libshacccg.suprx" && ! -s "$vitafs/ur0/data/external/libshacccg.suprx" ]]; then
+    mkdir -p "$vitafs/ur0/data"
+    module="$vitafs/ur0/data/libshacccg.suprx"
+    curl -fsSL --retry 2 --max-time 90 https://raw.githubusercontent.com/AnimMouse/SceShaccCg/main/libshacccg.suprx -o "$module"
+    echo "188adb8c34c3983d63244c32d981fd7b518a8dcfd200f5886233fface6b5fa40  $module" | sha256sum -c -
+    test "$(stat -c %s "$module")" -eq 3407920
 fi
 "$emu" --frontend sdl --backend-renderer Vulkan "$vpk" > "$report/menu-emulator.log" 2>&1 & pid=$!
 for i in $(seq 1 240);do
