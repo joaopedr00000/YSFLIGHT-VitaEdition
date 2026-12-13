@@ -16,6 +16,7 @@ bool open=false,initialized=false,exposure=false,visible=true,polling=false;
 int mx=W/2,my=H/2,lb=0;
 unsigned buttons=0;
 long long previous=0;
+unsigned long long presented=0;
 std::deque<int> keys,chars;
 struct MouseEvent {int event,lb,x,y;};
 std::deque<MouseEvent> mouse;
@@ -114,11 +115,12 @@ int FsGetMouseEvent(int &l,int &m,int &r,int &x,int &y)
 void FsSetMousePosition(int x,int y){mx=std::max(0,std::min(W-1,x));my=std::max(0,std::min(H-1,y));}
 int FsGetNumCurrentTouch(){return touchCount;}
 const FsVec2i *FsGetCurrentTouch(){return touchCount?touches:nullptr;}
-void FsSwapBuffers(){if(open && (!fsSwapBuffersHook || !fsSwapBuffersHook(fsSwapBuffersHookParam))) vglSwapBuffers(GL_FALSE);}
+void FsSwapBuffers(){if(open && (!fsSwapBuffersHook || !fsSwapBuffersHook(fsSwapBuffersHookParam))){vglSwapBuffers(GL_FALSE);++presented;}}
+unsigned long long YsVitaPresentedFrames(){return presented;}
 void FsSleep(int ms){while(ms>0){int chunk=std::min(ms,1000);sceKernelDelayThread(chunk*1000);ms-=chunk;}}
 long long FsSubSecondTimer(){return sceKernelGetProcessTimeWide()/1000;}
 long long FsPassedTime(){const auto now=FsSubSecondTimer();const auto elapsed=previous?now-previous:0;previous=now;return elapsed;}
-void FsChangeToProgramDir(){chdir("app0:");}
+void FsChangeToProgramDir(){chdir("app0:/");}
 // Native keyboard/IME remains unsupported; explicitly advertise this.
 int FsEnableIME(){return 0;}
 void FsDisableIME(){}

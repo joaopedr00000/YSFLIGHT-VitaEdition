@@ -12,6 +12,20 @@
 #endif
 
 #include <fslazywindow.h>
+#ifdef YSFLIGHT_VITA_NATIVE
+#include <psp2/io/stat.h>
+#include <cmath>
+extern unsigned long long YsVitaPresentedFrames();
+class FsRunLoop;
+namespace {
+const char *labLog="ux0:data/YSFlightVita/native.log";
+void VitaLabStart(){
+    sceIoMkdir("ux0:data/YSFlightVita",0777);
+    if(auto f=std::fopen(labLog,"w")){std::fprintf(f,"YSFLIGHT ORIGINAL ARM START\n");std::fclose(f);}
+}
+void VitaLabDraw(FsRunLoop *run);
+}
+#endif
 
 #include <ysclass.h>
 #include <ysport.h>
@@ -55,6 +69,36 @@
 
 #include "fscmdparaminfo.h"
 #include "fsscript.h"
+#ifdef YSFLIGHT_VITA_NATIVE
+namespace {
+void VitaLabDraw(FsRunLoop *run){
+    static unsigned long long lastFrames=0;
+    static long long lastMs=-10000;
+    const auto frames=YsVitaPresentedFrames();
+    const auto now=FsSubSecondTimer();
+    if(frames==lastFrames || now-lastMs<1000 || !run)return;
+    lastFrames=frames;lastMs=now;
+    if(auto f=std::fopen(labLog,"a")){
+        const auto mode=run->GetCurrentRunMode();
+        if(mode==FsRunLoop::YSRUNMODE_MENU)
+            std::fprintf(f,"MENU_FRAME frames=%llu\n",frames);
+        if(mode==FsRunLoop::YSRUNMODE_FLY_REGULAR){
+            auto w=run->GetWorld();
+            if(w && w->SimulationIsPrepared()==YSTRUE && w->PlayerPlaneIsReady()==YSTRUE){
+                auto a=w->GetPlayerAirplane();
+                if(a){
+                    const auto &p=a->GetPosition();
+                    auto t=w->GetSimulationTime();
+                    if(std::isfinite(t)&&std::isfinite(p.x())&&std::isfinite(p.y())&&std::isfinite(p.z()))
+                        std::fprintf(f,"FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\n",frames,t,p.x(),p.y(),p.z());
+                }
+            }
+        }
+        std::fclose(f);
+    }
+}
+}
+#endif
 
 
 // YSFS_TESTVERSION macro may be defined in fs.h
@@ -118,7 +162,17 @@ FsLazyWindowApplication::FsLazyWindowApplication()
 
 /* virtual */ void FsLazyWindowApplication::BeforeEverything(int ac,char *av[])
 {
-	printf("YSFLIGHT\n");
+	#ifdef YSFLIGHT_VITA_NATIVE
+    VitaLabStart();
+    // Isolated emulator test marker. Normal launches keep the original arguments.
+    if(auto marker=std::fopen("ux0:data/YSFlightVita/lab-flight","r")){
+        std::fclose(marker);
+        static char program[]="app0:/eboot.bin",fly[]="-flyyfs",mission[]="app0:/mission/Honolulu-Scenic.yfs";
+        static char *labArgv[]={program,fly,mission,nullptr};
+        ac=3;av=labArgv;
+    }
+#endif
+    printf("YSFLIGHT\n");
 	printf("VERSION %d\n",YSFLIGHT_VERSION);
 	printf("YFSVERSION %d\n",YSFLIGHT_YFSVERSION);
 	printf("NETVERSION %d\n",YSFLIGHT_NETVERSION);
@@ -302,6 +356,9 @@ printf("Closing-11\n");
 	if(true==initialized)
 	{
 		runLoopPtr->Draw();
+#ifdef YSFLIGHT_VITA_NATIVE
+        VitaLabDraw(runLoopPtr.get());
+#endif
 	}
 	else
 	{

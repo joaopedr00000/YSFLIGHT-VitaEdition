@@ -161,6 +161,29 @@ jobs:
             vdpm bzip2
             python3 vita/build_full_native.py build-full-host native-report/arm glu-9.0.3 native-report/gl-headers
           '
+      - name: Convert linked ARM executable into a native SELF
+        run: |
+          docker run --rm -v "$PWD:$PWD" -w "$PWD" vitasdk/vitasdk:2026.08 sh -ec '
+            vita-elf-create native-report/arm/ysflight32_gl1.elf native-report/arm/ysflight32_gl1.velf
+            vita-make-fself -c -s native-report/arm/ysflight32_gl1.velf native-report/arm/eboot.bin
+            vita-mksfoex -d ATTRIBUTE2=12 -s TITLE_ID=YSFL00001 -s APP_VER=00.08 "YSFLIGHT Vita" native-report/arm/param.sfo
+          '
+      - name: Package original aircraft, scenery, and resources
+        run: |
+          sudo apt-get install -y fonts-dejavu-core
+          python3 vita/package_native.py native-report/arm native-report/dist
+      - name: Install Vita3K laboratory runtime
+        run: |
+          sudo apt-get install -y xvfb xauth mesa-utils mesa-vulkan-drivers vulkan-tools libgl1-mesa-dri libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-xinerama0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libasound2t64 imagemagick
+      - name: Execute exact original VPK in Vita3K menu and flight
+        run: xvfb-run -a -s "-screen 0 1280x800x24 +extension GLX" bash vita/vita3k-smoke.sh native-report/dist/YSFLIGHT-Vita-B008-internal.vpk native-report/vita3k
+      - name: Retain VPK only after actual native menu and flight tests
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: YSFLIGHT-native-internal-test
+          path: native-report/dist/*
+          if-no-files-found: error
       - name: Retain full native link diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -171,4 +194,5 @@ jobs:
             native-report/arm/*.json
             native-report/arm/native-elf.txt
             native-report/arm/native.map
+            native-report/vita3k/
           if-no-files-found: warn
