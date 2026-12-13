@@ -68,6 +68,8 @@ jobs:
             arm-vita-eabi-readelf -h build-vita/fssimplewindow_vita.o
             arm-vita-eabi-g++ -std=c++11 -O2 -Wall -Wextra -Ibuild-vitagl/source -c vita/gl_scalar_compat.cpp -o build-vita/gl_scalar_compat.o
             arm-vita-eabi-readelf -h build-vita/gl_scalar_compat.o
+            arm-vita-eabi-g++ -std=c++17 -O2 -Wall -Wextra -Ibuild-vitagl/source -c vita/gl_raster_compat.cpp -o build-vita/gl_raster_compat.o
+            arm-vita-eabi-readelf -h build-vita/gl_raster_compat.o
           '
       - uses: actions/upload-artifact@v4
         with:

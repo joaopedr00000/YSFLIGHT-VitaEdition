@@ -44,3 +44,6 @@ The build follows the actual original ysflight64_gl1 CMake archive/object graph,
 
 ## B008 — gated package and emulator acceptance
 Only after the real ARM ELF links, convert it into SELF, package the original runtime, and attempt two isolated Vita3K boots (ordinary menu and original Honolulu Scenic mission). Native logs require a real presented frame and advancing simulation time, with screenshots. Audio and browser remain unsupported in the offline bootstrap; shader compiler must be available in the emulator for VitaGL. No VPK artifact unless both smoke tests pass; no public release. Full input, takeoff/landing, physical hardware and performance remain separate gates.
+
+## B009 — raster compatibility
+Added real screen-space rendering for legacy raster positioning, bitmap glyphs and RGB/RGBA pixel images, with virtual font lists independent of the vitaGL native list limit. Supports original unsigned-byte font calls and bitmap alignment; other display-list and pixel modes remain limited. Compile and Vita3K graphics validation are required before claiming visual parity. No public release.
