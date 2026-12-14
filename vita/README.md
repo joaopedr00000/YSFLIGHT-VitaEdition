@@ -1,5 +1,11 @@
 # YSFLIGHT Vita Edition — bring-up laboratory
 
+## B023 — physical PS Vita test build
+
+The vita/bringup workflow packages YSFLIGHT-Vita-B023-internal.vpk and its SHA-256 checksum in YSFLIGHT-B023-PSVITA. Hardware testing is pending. Verify cold launch, menu touch, a flight, return to menu and a second flight. Check ux0:data/YSFlightVita/native.log and native-previous.log after a crash. Frame samples are five seconds apart and heartbeat and memory samples ten seconds apart. Compare performance on the same aircraft and scenery as B022.
+
+## Historical bring-up notes
+
 Experimental branch. Original simulator and runtime remain intact. No playable Vita build or performance claim yet.
 
 ## Implemented

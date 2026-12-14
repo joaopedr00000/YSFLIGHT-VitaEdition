@@ -52,7 +52,7 @@ mapping={
 "public/src/ysport/src/linux/ysopenurl.cpp":"vita/ys_open_url.cpp",
 "public/src/yssimplesound/src/linux_alsa/yssimplesound_linux_alsa.cpp":"public/src/yssimplesound/src/nownd/yssimplesound_nownd.cpp",
 }
-flags_common=[os.getenv("YSFLIGHT_OPT","-O1"),"-g0","-fno-delete-null-pointer-checks","-ffunction-sections","-fdata-sections","-DYSFLIGHT_VITA_NATIVE=1","-I"+str(gl),"-I"+str(glu/"include"),"-I"+str(sdk/"include/freetype2"),"-I"+str(root/"vita")]
+flags_common=[os.getenv("YSFLIGHT_OPT","-O2"),"-mtune=cortex-a9","-fno-strict-aliasing","-g0","-fno-delete-null-pointer-checks","-ffunction-sections","-fdata-sections","-DYSFLIGHT_VITA_NATIVE=1","-I"+str(gl),"-I"+str(glu/"include"),"-I"+str(sdk/"include/freetype2"),"-I"+str(root/"vita")]
 todo={}
 def plan(obj):
     assert obj in db, str(obj)

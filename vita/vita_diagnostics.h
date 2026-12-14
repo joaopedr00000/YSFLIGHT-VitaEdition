@@ -28,6 +28,7 @@ inline void Log(const char *fmt,...){
     Write(buf);
 }
 inline void Start(){
+    sceIoMkdir("ux0:/data",0777);
     sceIoMkdir("ux0:/data/YSFlightVita",0777);
     // Keep a previous session even when the user restarts after a GPU crash.
     SceIoStat st={};
@@ -35,6 +36,6 @@ inline void Start(){
         sceIoRemove(Previous);
         if(sceIoRename(Path,Previous)<0)Log("LOG_ROTATE_FAILED: preserving existing session\n");
     }
-    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND native_io_sync B022\n");
+    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND native_io_sync B023\n");
 }
 }

@@ -87,7 +87,7 @@ void VitaLabDraw(FsRunLoop *run){
     static long long lastMs=-10000;
     const auto frames=YsVitaPresentedFrames();
     const auto now=FsSubSecondTimer();
-    if(frames==lastFrames || now-lastMs<1000 || !run)return;
+    if(frames==lastFrames || now-lastMs<5000 || !run)return;
     lastFrames=frames;lastMs=now;
     static long long lastMemory=-10000;
     if(now-lastMemory>=10000){lastMemory=now;YsVitaMemoryReport("runtime",true);}
@@ -317,7 +317,7 @@ FsLazyWindowApplication::FsLazyWindowApplication()
         // Independent of Draw/Swap: heartbeat continues if the renderer stalls.
         static long long lastHeartbeat=-10000;
         const auto now=FsSubSecondTimer();
-        if(now-lastHeartbeat>=3000){
+        if(now-lastHeartbeat>=10000){
             lastHeartbeat=now;
             auto w=runLoopPtr->GetWorld();
             VitaDiagnostics::Log("HEARTBEAT ms=%lld mode=%d frames=%llu sim=%.6f\n",now,(int)runLoopPtr->GetCurrentRunMode(),YsVitaPresentedFrames(),w?w->GetSimulationTime():0.0);

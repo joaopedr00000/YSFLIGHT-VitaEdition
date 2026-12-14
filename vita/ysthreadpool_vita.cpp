@@ -46,7 +46,8 @@ struct Pool {
     std::atomic_flag busy=ATOMIC_FLAG_INIT;
     std::atomic<long long> next{0};
     std::atomic<unsigned> inFlight{0},peak{0};
-    std::atomic<unsigned long long> claims[4]{};
+    // One writer per lane. Read only after the completion barrier.
+    unsigned long long claims[4]{};
     const std::function<void()> *tasks=nullptr;
     long long count=0;
     unsigned workers=0,wanted=0,remaining=0;
@@ -70,18 +71,18 @@ struct Pool {
         for(auto &t:threads)if(t.joinable())t.join();
     }
     void log(const char *tag){
-        VitaDiagnostics::Log("%s lanes=%u batches=%llu main=%llu w1=%llu w2=%llu w3=%llu overlap=%u\n",tag,workers+1,batches,claims[0].load(),claims[1].load(),claims[2].load(),claims[3].load(),peak.load());
+        VitaDiagnostics::Log("%s lanes=%u batches=%llu main=%llu w1=%llu w2=%llu w3=%llu overlap=%u\n",tag,workers+1,batches,claims[0],claims[1],claims[2],claims[3],peak.load());
     }
     void execute(unsigned id){
         for(;;){
             const auto k=next.fetch_add(1,std::memory_order_relaxed);
             if(k>=count)break;
-            claims[id].fetch_add(1,std::memory_order_relaxed);
-            unsigned cur=inFlight.fetch_add(1)+1,old=peak.load();
-            while(cur>old&&!peak.compare_exchange_weak(old,cur)){}
+            ++claims[id];
+            unsigned cur=inFlight.fetch_add(1,std::memory_order_relaxed)+1,old=peak.load(std::memory_order_relaxed);
+            while(cur>old&&!peak.compare_exchange_weak(old,cur,std::memory_order_relaxed)){}
             try{tasks[k]();}
             catch(...){std::lock_guard<std::mutex> lock(errorMutex);if(!error)error=std::current_exception();}
-            inFlight.fetch_sub(1);
+            inFlight.fetch_sub(1,std::memory_order_relaxed);
         }
     }
     void worker(unsigned id){
@@ -133,7 +134,7 @@ struct Pool {
             tasks=nullptr;
         }
         ++batches;
-        if(batches<=3||batches%120==0)log("POOL_BATCH");
+        if(batches<=3||batches%1800==0)log("POOL_BATCH");
         if(error)std::rethrow_exception(error);
     }
 };

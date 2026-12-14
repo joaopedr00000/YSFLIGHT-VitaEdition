@@ -96,19 +96,25 @@ void upload(YsGLBufferManager::ActualBuffer *p,YsGL::PRIMITIVE_TYPE type,const Y
         auto &b=p->bufSet[k];
         const auto start=k*chunk,num=std::min<YSSIZE_T>(chunk,total-start);
         if(num<=0||!b.listIdent)continue;
-        scratch.resize((size_t)num*stride);
-        for(YSSIZE_T a=0;a<num;++a){
-            const auto idx=index(start+a);
-            GLfloat *dst=scratch.data()+a*stride;
-            std::memcpy(dst,v.GetElemPointer(idx),3*sizeof(GLfloat));
-            if(n)std::memcpy(dst+3,n->GetElemPointer(idx),3*sizeof(GLfloat));
-            if(c)std::memcpy(dst+3+(n?3:0),c->GetElemPointer(idx),4*sizeof(GLfloat));
-        }
         glBindBuffer(GL_ARRAY_BUFFER,b.listIdent);
-        glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)(scratch.size()*sizeof(GLfloat)),scratch.data(),GL_STATIC_DRAW);
+        const size_t bytes=(size_t)num*stride*sizeof(GLfloat);
+        if(!n && !c && mode==drawMode){
+            // Unexpanded XYZ positions are already contiguous in YsGLVertexBuffer.
+            glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)bytes,v.GetElemPointer(start),GL_STATIC_DRAW);
+        }else{
+            scratch.resize((size_t)num*stride);
+            for(YSSIZE_T a=0;a<num;++a){
+                const auto idx=index(start+a);
+                GLfloat *dst=scratch.data()+a*stride;
+                std::memcpy(dst,v.GetElemPointer(idx),3*sizeof(GLfloat));
+                if(n)std::memcpy(dst+3,n->GetElemPointer(idx),3*sizeof(GLfloat));
+                if(c)std::memcpy(dst+3+(n?3:0),c->GetElemPointer(idx),4*sizeof(GLfloat));
+            }
+            glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)bytes,scratch.data(),GL_STATIC_DRAW);
+        }
         b.nVtx=(GLsizei)num;b.mode=drawMode;b.hasNormal=n!=nullptr;b.hasColor=c!=nullptr;
         b.stride=stride*sizeof(GLfloat);b.normalOffset=3*sizeof(GLfloat);b.colorOffset=(3+(n?3:0))*sizeof(GLfloat);
-        ++uploaded;vertices+=num;uploadBytes+=scratch.size()*sizeof(GLfloat);
+        ++uploaded;vertices+=num;uploadBytes+=bytes;
     }
     glBindBuffer(GL_ARRAY_BUFFER,(GLuint)old);
 }

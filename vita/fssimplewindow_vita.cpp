@@ -75,9 +75,10 @@ void FsOpenWindow(const FsOpenWindowOption &)
         vglWaitVblankStart(GL_TRUE);
         sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
         sceTouchGetPanelInfo(SCE_TOUCH_PORT_FRONT,&panel);
-        sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT,SCE_TOUCH_SAMPLING_STATE_START);
+
         initialized=true;
     }
+    sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT,SCE_TOUCH_SAMPLING_STATE_START);
     open=true;exposure=true;
     if(fsOpenGLInitializationCallBack) fsOpenGLInitializationCallBack(fsOpenGLInitializationCallBackParam);
     if(fsAfterWindowCreationCallBack) fsAfterWindowCreationCallBack(fsAfterWindowCreationCallBackParam);
@@ -104,13 +105,14 @@ void FsPollDevice()
     if(polling || !open) return;
     polling=true;
     SceCtrlData pad={};
-    unsigned next=sceCtrlPeekBufferPositive(0,&pad,1)>0?pad.buttons:0;
+    unsigned next=sceCtrlPeekBufferPositive(0,&pad,1)>0?pad.buttons:buttons;
     for(const auto &m:map) if((!flightInput || m.button==SCE_CTRL_START) && (next&m.button) && !(buttons&m.button)) FsPushKey(m.key);
     buttons=next;
     SceTouchData data={};
     const int oldX=mx,oldY=my,oldLb=lb;
-    touchCount=0;
-    if(sceTouchPeek(SCE_TOUCH_PORT_FRONT,&data,1)>0 && data.reportNum>0)
+    const int samples=sceTouchPeek(SCE_TOUCH_PORT_FRONT,&data,1);
+    if(samples>0)touchCount=0;
+    if(samples>0 && data.reportNum>0)
     {
         mx=scale(data.report[0].x,panel.minAaX,panel.maxAaX,W);
         my=scale(data.report[0].y,panel.minAaY,panel.maxAaY,H);
