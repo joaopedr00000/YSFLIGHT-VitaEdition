@@ -3,10 +3,8 @@ on:
   push:
     branches: ['vita/bringup']
     paths-ignore:
-      - 'vita/vita3k-smoke.sh'
       - 'vita/README.md'
       - '.github/workflows/vita3k-retest.yml'
-      - '.github/workflows/vita-bringup.yml'
   workflow_dispatch:
 permissions:
   contents: read
