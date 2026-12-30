@@ -14,6 +14,19 @@
 #include "ysgltess.h"
 
 #include <ystexturemanager_gl.h>
+#ifdef YSFLIGHT_VITA_NATIVE
+#include <vector>
+// Match the desktop object-linear GL_TEXTURE_GEN_S/T planes.
+static inline void VitaGroundUV(double x,double z)
+{
+	glTexCoord2f(float(x*0.025),float(z*0.025));
+}
+static void VitaGroundTessVertex(const GLdouble *p)
+{
+	VitaGroundUV(p[0],p[2]);
+	glVertex3dv(p);
+}
+#endif
 
 // YSBOOL ysScnGlUseRwLightTexture=YSFALSE;
 // GLuint ysScnGlRwLightTex=~(unsigned int)0;
@@ -318,6 +331,9 @@ void Ys2DDrawing::Draw
 		int i;
 		double t;
 		YSBOOL useTextureCoord=YSFALSE;
+#ifdef YSFLIGHT_VITA_NATIVE
+		bool tiled=false;
+#endif
 
 		if(name2DElem==YSTRUE)
 		{
@@ -389,6 +405,9 @@ void Ys2DDrawing::Draw
 			case Ys2DDrawingElement::QUADSTRIP:
 			case Ys2DDrawingElement::QUADS:
 			case Ys2DDrawingElement::TRIANGLES:
+#ifdef YSFLIGHT_VITA_NATIVE
+				tiled=(YSOK==commonGndTexUnitPtr->Bind());
+#else
 				glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 
 				glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
@@ -400,12 +419,19 @@ void Ys2DDrawing::Draw
 				glEnable(GL_TEXTURE_GEN_S);
 				glEnable(GL_TEXTURE_GEN_T);
 				glEnable(GL_TEXTURE_2D);
+#endif
 
 				break;
 			}
 		}
 
 
+#ifdef YSFLIGHT_VITA_NATIVE
+		const auto mapUV=[&](int idx){
+			if(tiled)VitaGroundUV(itm->dat.pnt[idx].x(),mapMode==YSTRUE ? itm->dat.pnt[idx].y() : 0.0);
+			else if(useTextureCoord==YSTRUE && idx<itm->dat.texCoord.GetN())glTexCoord2dv(itm->dat.texCoord[idx]);
+		};
+#endif
 		const float ps=YsScenery::lightPointSize3d;
 
 
@@ -594,10 +620,14 @@ void Ys2DDrawing::Draw
 					glBegin(GL_POLYGON);
 					for(i=0; i<itm->dat.pnt.GetN(); i++)
 					{
+#ifdef YSFLIGHT_VITA_NATIVE
+						mapUV(i);
+#else
 						if(YSTRUE==useTextureCoord && i<itm->dat.texCoord.GetN())
 						{
 							glTexCoord2dv(itm->dat.texCoord[i]);
 						}
+#endif
 
 						if(mapMode==YSTRUE)
 						{
@@ -618,6 +648,9 @@ void Ys2DDrawing::Draw
 					{
 						gluTessCallback(GlTessObj,GLU_BEGIN, (void (CALLBACK*)())glBegin);
 						gluTessCallback(GlTessObj,GLU_VERTEX,(void (CALLBACK*)())glVertex3dv);
+#ifdef YSFLIGHT_VITA_NATIVE
+						if(tiled)gluTessCallback(GlTessObj,GLU_VERTEX,(void (CALLBACK*)())VitaGroundTessVertex);
+#endif
 						gluTessCallback(GlTessObj,GLU_END,   (void (CALLBACK*)())glEnd);
 
 						gluBeginPolygon(GlTessObj);
@@ -704,6 +737,9 @@ void Ys2DDrawing::Draw
 				for(i=0; i<itm->dat.pnt.GetN(); i++)
 				{
 					YsScenery::GlSetColor((i&1) ? color2 : color);
+#ifdef YSFLIGHT_VITA_NATIVE
+					mapUV(i);
+#endif
 					if(mapMode==YSTRUE)
 					{
 						glVertex3d(itm->dat.pnt[i].x(),0.0,itm->dat.pnt[i].y());
@@ -759,6 +795,9 @@ void Ys2DDrawing::Draw
 				glBegin(GL_QUAD_STRIP);
 				for(i=0; i<itm->dat.pnt.GetN(); i++)
 				{
+#ifdef YSFLIGHT_VITA_NATIVE
+					mapUV(i);
+#endif
 					if(mapMode==YSTRUE)
 					{
 						glVertex3d(itm->dat.pnt[i].x(),0.0,itm->dat.pnt[i].y());
@@ -807,10 +846,14 @@ void Ys2DDrawing::Draw
 				glBegin(GL_QUADS);
 				for(i=0; i<itm->dat.pnt.GetN(); i++)
 				{
+#ifdef YSFLIGHT_VITA_NATIVE
+					mapUV(i);
+#else
 					if(YSTRUE==useTextureCoord && i<itm->dat.texCoord.GetN())
 					{
 						glTexCoord2dv(itm->dat.texCoord[i]);
 					}
+#endif
 
 					if(mapMode==YSTRUE)
 					{
@@ -862,10 +905,14 @@ void Ys2DDrawing::Draw
 				glBegin(GL_TRIANGLES);
 				for(i=0; i<itm->dat.pnt.GetN(); i++)
 				{
+#ifdef YSFLIGHT_VITA_NATIVE
+					mapUV(i);
+#else
 					if(YSTRUE==useTextureCoord && i<itm->dat.texCoord.GetN())
 					{
 						glTexCoord2dv(itm->dat.texCoord[i]);
 					}
+#endif
 
 					if(mapMode==YSTRUE)
 					{
@@ -882,8 +929,10 @@ void Ys2DDrawing::Draw
 		}
 
 		glDisable(GL_TEXTURE_2D);
+#ifndef YSFLIGHT_VITA_NATIVE
 		glDisable(GL_TEXTURE_GEN_S);
 		glDisable(GL_TEXTURE_GEN_T);
+#endif
 
 	NEXTOBJ:
 		;
@@ -1537,6 +1586,9 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 	if(YSTRUE!=useOwnTexture &&
 	   nullptr!=YsScenery::commonTexManPtr && YSTRUE==YsScenery::commonTexManPtr->IsReady(YsScenery::commonGroundTexHd))  // 2007/02/05
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+		YsScenery::commonTexManPtr->GetTexture(YsScenery::commonGroundTexHd)->Bind();
+#else
 		glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_MODULATE);
 
 		glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
@@ -1549,10 +1601,14 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 		glEnable(GL_TEXTURE_GEN_S);
 		glEnable(GL_TEXTURE_GEN_T);
 		glEnable(GL_TEXTURE_2D);
+#endif
 	}
 
-
+#ifdef YSFLIGHT_VITA_NATIVE
+	unsigned batchVertices=0;
+#else
 	glBegin(GL_TRIANGLES);
+#endif
 
 	for(j=0; j<nz; j++)
 	{
@@ -1633,6 +1689,9 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 			int k;
 			for(k=0; k<2; k++)
 			{
+#ifdef YSFLIGHT_VITA_NATIVE
+				if(YSTRUE!=node[baseIdx+i].visible[k])continue;
+#endif
 				YsVec3 nom[3];
 				YsElvGridFaceId nodId[3];
 				GetTriangleNodeId(nodId,i,j,k);
@@ -1642,6 +1701,22 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 
 				if(node[baseIdx+i].visible[k]==YSTRUE)
 				{
+#ifdef YSFLIGHT_VITA_NATIVE
+					if(!batchVertices)glBegin(GL_TRIANGLES);
+					if(colorByElevation!=YSTRUE)YsScenery::GlSetColor(node[baseIdx+i].c[k]);
+					for(int corner=0; corner<3; ++corner)
+					{
+						const int idx=k*3+corner;
+						const auto &v=*tri[idx];
+						if(colorByElevation==YSTRUE)YsScenery::GlSetColor(ColorByElevation(v.y()));
+						if(useOwnTexture==YSTRUE)glTexCoord2f(float(triTexCoord[idx][0]),float(triTexCoord[idx][1]));
+						else VitaGroundUV(v.x(),v.z());
+						glNormal3dv(nom[corner]);
+						glVertex3dv(v);
+					}
+					batchVertices+=3;
+					if(batchVertices==12288){glEnd();batchVertices=0;}
+#else
 					glNormal3dv(node[baseIdx+i].nom[k]);
 					if(colorByElevation!=YSTRUE)
 					{
@@ -1690,16 +1765,25 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 						glNormal3dv(nom[2]);
 						glVertex3dv(*tri[k*3+2]);
 					}
+#endif
 				}
 			}
 			x+=xWid;
 		}
 	}
 
+#ifdef YSFLIGHT_VITA_NATIVE
+	if(batchVertices)glEnd();
+	// Changing texture state inside a vitaGL primitive changes the vertex stride.
+	glDisable(GL_TEXTURE_2D);
+	const bool walls=sideWall[0]==YSTRUE || sideWall[1]==YSTRUE || sideWall[2]==YSTRUE || sideWall[3]==YSTRUE;
+	if(walls)glBegin(GL_TRIANGLES);
+#else
 	if(YSTRUE==useOwnTexture)
 	{
 		glDisable(GL_TEXTURE_2D);
 	}
+#endif
 
 	if(sideWall[0]==YSTRUE) // Bottom
 	{
@@ -1923,11 +2007,14 @@ void YsElevationGrid::DrawFastFillOnly(const double & /*plgColorScale*/)
 			baseIdx+=(nx+1);
 		}
 	}
+#ifdef YSFLIGHT_VITA_NATIVE
+	if(walls)glEnd();
+#else
 	glEnd();
-
 	glDisable(GL_TEXTURE_2D);
 	glDisable(GL_TEXTURE_GEN_S);
 	glDisable(GL_TEXTURE_GEN_T);
+#endif
 
 	glPopAttrib();
 }
@@ -3201,6 +3288,25 @@ void YsScenery::DrawMapVisual
 
 	for(auto &samePlaneMapGroup : mapDrawingOrderCache.samePlaneMapGroup)
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+		// The color and depth passes share an identical projection and view.
+		// Keep only the current group's matrices. Never reuse across cameras.
+		struct VisibleMap {YsScenery2DDrawing *map; YsMatrix4x4 transform; GLfloat gl[16];};
+		static std::vector<VisibleMap> visible;
+		visible.clear();
+		for(auto &info : samePlaneMapGroup.mapDrawingInfo)
+		{
+			shlTfm=viewTfm*info.mapOwnerToWorldTfm;
+			if(IsItemVisible(shlTfm,projTfm,info.mapPtr)!=YSTRUE)continue;
+			shlTfm.Translate(info.mapPtr->pos);
+			shlTfm.RotateXZ(info.mapPtr->att.h());
+			shlTfm.RotateZY(info.mapPtr->att.p());
+			shlTfm.RotateXY(info.mapPtr->att.b());
+			visible.push_back({info.mapPtr,shlTfm,{}});
+			shlTfm.GetOpenGlCompatibleMatrix(visible.back().gl);
+		}
+		if(visible.empty())continue;
+#endif
 		for(int i=0; i<2; ++i)
 		{
 			if(0==i)
@@ -3218,6 +3324,16 @@ void YsScenery::DrawMapVisual
 				glDepthMask(GL_TRUE);
 			}
 
+#ifdef YSFLIGHT_VITA_NATIVE
+			for(auto &item : visible)
+			{
+				glLoadIdentity();
+				glScaled(1.0,1.0,-1.0);
+				glMultMatrixf(item.gl);
+				item.map->GetDrawing().Draw(plgColorScale,linColorScale,pntColorScale,drawPset,
+				    YSTRUE,wire,fill,drawBbx,YSFALSE,currentTime,&item.transform);
+			}
+#else
 			for(auto &mapDrawingInfo : samePlaneMapGroup.mapDrawingInfo)
 			{
 				auto viewModelTfm=viewTfm*mapDrawingInfo.mapOwnerToWorldTfm;
@@ -3229,9 +3345,7 @@ void YsScenery::DrawMapVisual
 					shlTfm.RotateZY(mapDrawingInfo.mapPtr->att.p());
 					shlTfm.RotateXY(mapDrawingInfo.mapPtr->att.b());
 
-#ifndef YSFLIGHT_VITA_NATIVE
 					glLoadName(mapDrawingInfo.mapPtr->searchKey);
-#endif
 
 					GLfloat glMat[16];
 					shlTfm.GetOpenGlCompatibleMatrix(glMat);
@@ -3244,6 +3358,7 @@ void YsScenery::DrawMapVisual
 					     currentTime,&shlTfm);
 				}
 			}
+#endif
 		}
 	}
 

@@ -1,8 +1,12 @@
-# YSFLIGHT Vita Edition — bring-up laboratory
+# YSFlight Vita
+
+## B034 — terrain and workload
+
+Install `YSFlight Vita.vpk` (YSFL00034, version 00.34) alongside B033. Use explicit object-linear terrain coordinates, separate textured grid and wall draws, reuse map transforms across both passes, and cache bitmap glyph runs. Audio requests user core 1 and vitaGL cleanup uses user core 2. Clock settings remain unchanged. `WORK` in `ux0:data/YSFlightVita/native-b034.log` reports cumulative elapsed microseconds over 120 frames. Map and field times are part of draw time. See `audio-b034.log` for audio affinity. Physical validation pending.
 
 ## B033 — runway to flight
 
-Separate title YSFL00033. The B032 log stopped after the first two worker batches at liftoff. On Vita, keep elevation, region, collision and particle calculations on the calling thread throughout flight. Original physics steps, graphics and controls retained. In ux0:data/YSFlightVita/native-b033.log compare AIR_DRAW and AIR_PRESENT with the presented frame count. Audio: audio-b033.log. Hardware stability and frame rate pending verification.
+Separate title YSFL00033. The B032 log stopped after the first two worker batches at liftoff. On Vita, keep elevation, region, collision and particle calculations on the calling thread throughout flight. Original physics steps, graphics and controls retained. B033 completed takeoff and sustained flight on hardware. The tester reported visual artifacts and uneven performance.
 
 ## B032 — gun and impact rendering
 

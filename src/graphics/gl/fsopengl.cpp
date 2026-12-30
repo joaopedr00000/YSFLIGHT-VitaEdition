@@ -539,6 +539,10 @@ void FsSetCameraPosition(const YsVec3 &pos,const YsAtt3 &att,YSBOOL zClear)
 	FsOpenGlShowError("FsSetCameraPosition In");
 #endif
 
+#ifdef YSFLIGHT_VITA_NATIVE
+	// The sky and HUD can leave depth testing off between camera passes.
+	glEnable(GL_DEPTH_TEST);
+#endif
 	glDepthFunc(GL_LEQUAL);
 	glDepthMask(~0);
 

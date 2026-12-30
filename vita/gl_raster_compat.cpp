@@ -13,7 +13,12 @@
 #include <vector>
 namespace {
 struct Raster {float x=0,y=0,z=0;float col[4]={1,1,1,1};bool valid=false;} raster;
-struct Glyph {int w=0,h=0;float xo=0,yo=0,xm=0,ym=0;std::vector<unsigned char> bits;};
+struct Run {uint16_t x,y,w,h;};
+struct Glyph {
+    int w=0,h=0;float xo=0,yo=0,xm=0,ym=0;
+    std::vector<unsigned char> bits;
+    std::vector<Run> runs;
+};
 std::map<GLuint,Glyph> glyphs;
 std::map<GLuint,int> ranges;
 std::set<GLuint> nativeAllocated,nativeDefined;
@@ -69,21 +74,42 @@ struct Screen {
 };
 void rect(float x,float y,float w,float h){
     const float z=-raster.z;
-    glVertex3f(x,y,z);glVertex3f(x+w,y,z);glVertex3f(x+w,y+h,z);
-    glVertex3f(x,y,z);glVertex3f(x+w,y+h,z);glVertex3f(x,y+h,z);
+    glVertex3f(x,y,z);glVertex3f(x+w,y,z);glVertex3f(x+w,y+h,z);glVertex3f(x,y+h,z);
 }
-// Six vertices per horizontal run. Bound even a single oversized glyph.
+// vitaGL indexes each quad as two triangles. Keep each batch bounded.
 struct GlyphBatch {
     unsigned runs=0;
-    void add(float x,float y,int width){
-        if(!runs)glBegin(GL_TRIANGLES);
-        rect(x,y,width,1);
+    void add(float x,float y,int width,int height=1){
+        if(!runs)glBegin(GL_QUADS);
+        rect(x,y,width,height);
         if(++runs==256){glEnd();runs=0;}
     }
     ~GlyphBatch(){if(runs)glEnd();}
 };
+static void cacheRuns(Glyph &g){
+    // Compile fixed fonts once. Large, one-off bitmaps use the streaming path.
+    if(g.bits.empty() || g.w>64 || g.h>64)return;
+    const int stride=(g.w+7)/8;
+    for(int y=0;y<g.h;++y){
+        const auto set=[&](int x){return g.bits[y*stride+x/8]&(0x80>>(x%8));};
+        for(int x=0;x<g.w;){
+            if(!set(x)){++x;continue;}
+            const int start=x++;
+            while(x<g.w && set(x))++x;
+            const auto width=x-start;
+            if(!g.runs.empty()){
+                auto &last=g.runs.back();
+                if(last.x==start && last.w==width && last.y+last.h==y){++last.h;continue;}
+            }
+            g.runs.push_back({uint16_t(start),uint16_t(y),uint16_t(width),1});
+        }
+    }
+    g.bits.clear();
+}
 void emitGlyph(const Glyph &g,GlyphBatch &batch){
     if(!raster.valid)return;
+    for(const auto &run:g.runs)
+        batch.add(raster.x-g.xo+run.x,raster.y-g.yo+run.y,run.w,run.h);
     if(g.w>0&&g.h>0&&!g.bits.empty()){
         {
             const int stride=(g.w+7)/8;
@@ -146,7 +172,7 @@ void glBitmap(GLsizei w,GLsizei h,GLfloat xo,GLfloat yo,GLfloat xm,GLfloat ym,co
             if(data[y*raw+x/8]&mask)g.bits[y*stride+x/8]|=0x80>>(x%8);
         }
     }
-    if(virtualRecording){glyphs[recording]=g;if(executeRecording)drawGlyph(g);}
+    if(virtualRecording){cacheRuns(g);glyphs[recording]=g;if(executeRecording)drawGlyph(g);}
     else drawGlyph(g);
 }
 GLuint __wrap_glGenLists(GLsizei n){

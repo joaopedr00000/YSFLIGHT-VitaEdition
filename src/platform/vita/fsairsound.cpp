@@ -4,6 +4,7 @@
 #include <ysclass.h>
 #include <fsairsound.h>
 #include <psp2/audioout.h>
+#include <psp2/kernel/cpu.h>
 #include <psp2/kernel/threadmgr.h>
 #include <atomic>
 #include <thread>
@@ -83,7 +84,7 @@ struct Audio {
     std::thread worker;
     unsigned loaded=0;
     void log(const char *tag,long a,long b=0){
-        if(auto f=std::fopen("ux0:data/YSFlightVita/audio-b033.log","a")){
+        if(auto f=std::fopen("ux0:data/YSFlightVita/audio-b034.log","a")){
             std::fprintf(f,"%s a=%ld b=%ld\n",tag,a,b);std::fclose(f);
         }
     }
@@ -120,6 +121,9 @@ struct Audio {
     }
     ~Audio(){stop();}
     void mix(){
+        const auto tid=sceKernelGetThreadId();
+        const int rcAffinity=sceKernelChangeThreadCpuAffinityMask(tid,SCE_KERNEL_CPU_MASK_USER_1);
+        log("AUDIO_AFFINITY",rcAffinity,sceKernelGetThreadCpuAffinityMask(tid));
         int port=sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_MAIN,Block,Rate,SCE_AUDIO_OUT_MODE_STEREO);
         log("AUDIO_PORT",port,loaded);
         if(port<0){running=false;return;}
@@ -161,7 +165,7 @@ struct Audio {
             int rc=sceAudioOutOutput(port,pcm.data());
             if(rc<0){log("AUDIO_OUTPUT_FAIL",rc,blocks);break;}
             ++blocks;if(audible)++nonzero;
-            if(blocks==10||blocks%500==0)log("AUDIO_BLOCKS",blocks,nonzero);
+            if(blocks==10||blocks%2000==0)log("AUDIO_BLOCKS",blocks,nonzero);
         }
         sceAudioOutReleasePort(port);running=false;
     }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Package the original native ELF and original runtime, never a probe."""
-import pathlib,sys,zipfile,hashlib
+import pathlib,sys,zipfile,hashlib,struct
 root=pathlib.Path.cwd()
 build=pathlib.Path(sys.argv[1])
 dist=pathlib.Path(sys.argv[2]);dist.mkdir(parents=True,exist_ok=True)
@@ -8,10 +8,28 @@ font=pathlib.Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")
 assert (build/"eboot.bin").stat().st_size>100000
 assert (root/"runtime/misc/aim9.srf").is_file()
 assert (root/"runtime/mission/Honolulu-Scenic.yfs").is_file()
-vpk=dist/"YSFLIGHT-Vita-B033-internal.vpk"
+title="YSFlight Vita"
+vpk=dist/(title+".vpk")
+# Keep the install name and identity consistent across SDK-generated templates.
+def package_sfo(template):
+    data=bytearray(template)
+    magic,version,keys,values,count=struct.unpack_from("<4s4I",data)
+    assert magic==b"\0PSF" and version==0x101
+    fields={"TITLE":title,"STITLE":title,"TITLE_ID":"YSFL00034","APP_VER":"00.34"}
+    for index in range(count):
+        entry=20+16*index
+        key,fmt,_,capacity,offset=struct.unpack_from("<HHIII",data,entry)
+        name=data[keys+key:values].split(b"\0",1)[0].decode("ascii")
+        if name in fields:
+            value=fields.pop(name).encode("utf-8")+b"\0"
+            assert fmt==0x204 and len(value)<=capacity and values+offset+capacity<=len(data)
+            struct.pack_into("<I",data,entry+4,len(value))
+            data[values+offset:values+offset+capacity]=value.ljust(capacity,b"\0")
+    assert not fields
+    return bytes(data)
 with zipfile.ZipFile(vpk,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.write(build/"eboot.bin","eboot.bin")
-    z.write(build/"param.sfo","sce_sys/param.sfo")
+    z.writestr("sce_sys/param.sfo",package_sfo((build/"param.sfo").read_bytes()))
     for p in sorted((root/"runtime").rglob("*")):
         if p.is_file():
             rel=p.relative_to(root/"runtime")

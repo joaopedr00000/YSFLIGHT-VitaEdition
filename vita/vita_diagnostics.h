@@ -6,8 +6,8 @@
 #include <cstdarg>
 #include <cstring>
 namespace VitaDiagnostics {
-constexpr const char *Path="ux0:/data/YSFlightVita/native-b033.log";
-constexpr const char *Previous="ux0:/data/YSFlightVita/native-b033-previous.log";
+constexpr const char *Path="ux0:/data/YSFlightVita/native-b034.log";
+constexpr const char *Previous="ux0:/data/YSFlightVita/native-b034-previous.log";
 inline void Write(const char *line,bool sync=true){
     const auto len=std::strlen(line);
     SceUID fd=sceIoOpen(Path,SCE_O_WRONLY|SCE_O_CREAT|SCE_O_APPEND,0666);
@@ -43,6 +43,6 @@ inline void Start(){
         sceIoRemove(Previous);
         if(sceIoRename(Path,Previous)<0)Log("LOG_ROTATE_FAILED: preserving existing session\n");
     }
-    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND critical_sync B033 YSFL00033\n");
+    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND critical_sync B034 YSFL00034\n");
 }
 }

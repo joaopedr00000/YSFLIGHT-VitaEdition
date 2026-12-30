@@ -6,6 +6,8 @@
 #include <psp2/ctrl.h>
 #include <psp2/touch.h>
 #include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/cpu.h>
+#include <psp2/power.h>
 #include <psp2/kernel/sysmem.h>
 #include <cstdio>
 #include <malloc.h>
@@ -80,6 +82,8 @@ void FsOpenWindow(const FsOpenWindowOption &)
         // vglInitExtended returns whether a resolution fallback occurred, not success.
         if(!fsOpenGLContextCreationCallBack || !fsOpenGLContextCreationCallBack(fsOpenGLContextCreationCallBackParam)){
             // Headroom for the full cockpit and scenery in a single scene.
+            // Keep the default vitaGL priority, with cleanup on user core 2.
+            vglSetupGarbageCollector(0x10000100,SCE_KERNEL_CPU_MASK_USER_2);
             vglSetVDMBufferSize(2*SCE_GXM_DEFAULT_VDM_RING_BUFFER_SIZE);
             vglSetVertexBufferSize(2*SCE_GXM_DEFAULT_VERTEX_RING_BUFFER_SIZE);
             vglSetFragmentBufferSize(2*SCE_GXM_DEFAULT_FRAGMENT_RING_BUFFER_SIZE);
@@ -88,6 +92,8 @@ void FsOpenWindow(const FsOpenWindowOption &)
             vglInitExtended(8*1024*1024,W,H,64*1024*1024,SCE_GXM_MULTISAMPLE_NONE);
         }
         YsVitaMemoryReport("after_vitagl",true);
+        VitaDiagnostics::Sample("CLOCKS cpu_mhz=%d gpu_mhz=%d bus_mhz=%d\n",
+            scePowerGetArmClockFrequency(),scePowerGetGpuClockFrequency(),scePowerGetBusClockFrequency());
         vglWaitVblankStart(GL_TRUE);
         sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
         sceTouchGetPanelInfo(SCE_TOUCH_PORT_FRONT,&panel);

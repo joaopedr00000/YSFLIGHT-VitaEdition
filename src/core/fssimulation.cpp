@@ -2,6 +2,7 @@
 #include "vita_diagnostics.h"
 #include "takeoff.h"
 #include <psp2/ctrl.h>
+#include <psp2/kernel/processmgr.h>
 #endif
 #include <ysclass.h>
 #include <ysunitconv.h>
@@ -12,6 +13,19 @@
 #include <cstdio>
 extern unsigned long long YsVitaPresentedFrames();
 namespace { void VitaSimTrace(const char *tag,double value){VitaDiagnostics::Sample("SIM_PHASE %s value=%.6f\n",tag,value);} }
+namespace {
+struct FlightTimes {
+    unsigned frames=0,updates=0;
+    unsigned long long physics=0,draw=0,map=0,field=0;
+    void finish(unsigned long long elapsed){
+        draw+=elapsed;
+        if(++frames<120)return;
+        VitaDiagnostics::Sample("WORK frames=%u updates=%u physics_us=%llu draw_us=%llu map_us=%llu field_us=%llu\n",
+            frames,updates,physics,draw,map,field);
+        *this={};
+    }
+} flightTimes;
+}
 #endif
 
 #include <ysglparticlemanager.h>
@@ -1753,8 +1767,13 @@ void FsSimulation::RunSimulationOneStep(FsSimulation::FSSIMULATIONSTATE &simStat
 					break;
 				}
 			}
+#ifdef YSFLIGHT_VITA_NATIVE
+            const auto stepStart=sceKernelGetProcessTimeWide();
+#endif
 			SimulateOneStep(passedTime,YSFALSE,recordFlight,YSFALSE,YSFALSE,userControl,YSFALSE);
 #ifdef YSFLIGHT_VITA_NATIVE
+            flightTimes.physics+=sceKernelGetProcessTimeWide()-stepStart;
+            ++flightTimes.updates;
             if(trace)VitaSimTrace("physics_end",currentTime);
 #endif
 
@@ -2856,7 +2875,7 @@ void FsSimulation::DrawInNormalSimulationMode(FsSimulation::FSSIMULATIONSTATE si
 {
 #ifdef YSFLIGHT_VITA_NATIVE
     static VitaTakeoff::FlightTrace flightTrace;
-    if(simState!=FSSIMSTATE_RUNNING)flightTrace={};
+    if(simState!=FSSIMSTATE_RUNNING){flightTrace={};flightTimes={};}
 #endif
 	switch(simState)
 	{
@@ -2874,9 +2893,11 @@ void FsSimulation::DrawInNormalSimulationMode(FsSimulation::FSSIMULATIONSTATE si
         if(report)VitaDiagnostics::Sample("AIR_DRAW sim=%.3f y_m=%.2f speed_ms=%.2f throttle=%.2f\n",
             currentTime,air->GetPosition().y(),air->Prop().GetVelocity(),air->Prop().GetThrottle());
         if(currentTime<0.12)VitaSimTrace("full_draw_begin",currentTime);
+        const auto drawStart=sceKernelGetProcessTimeWide();
 #endif
 		SimDrawAllScreen(demoMode,showTimer,showTimeMarker);
 #ifdef YSFLIGHT_VITA_NATIVE
+        flightTimes.finish(sceKernelGetProcessTimeWide()-drawStart);
         if(report)VitaDiagnostics::Sample("AIR_PRESENT sim=%.3f frames=%llu\n",currentTime,YsVitaPresentedFrames());
         if(currentTime<0.12)VitaSimTrace("full_draw_end",currentTime);
 #endif
@@ -6891,8 +6912,12 @@ void FsSimulation::SimDrawScreenZBufferSensitive(
 	printf("SimDrawScreenZBufferSensitive %d\n",__LINE__);
 #endif
 
+#ifdef YSFLIGHT_VITA_NATIVE
+    const auto mapStart=sceKernelGetProcessTimeWide();
+#endif
 	SimDrawMap(actualViewMode,proj,0.0,0.0);
 #ifdef YSFLIGHT_VITA_NATIVE
+    flightTimes.map+=sceKernelGetProcessTimeWide()-mapStart;
     if(currentTime<0.12)VitaSimTrace("map_end",currentTime);
 #endif
 
@@ -6937,8 +6962,12 @@ void FsSimulation::SimDrawScreenZBufferSensitive(
 #endif
 
 	YsScenery::numSceneryDrawn=0;
+#ifdef YSFLIGHT_VITA_NATIVE
+    const auto fieldStart=sceKernelGetProcessTimeWide();
+#endif
 	SimDrawField(actualViewMode,proj);
 #ifdef YSFLIGHT_VITA_NATIVE
+    flightTimes.field+=sceKernelGetProcessTimeWide()-fieldStart;
     if(currentTime<0.12)VitaSimTrace("field_end",currentTime);
 #endif
 	// printf("# Scn Drawn=%d\n",YsScenery::numSceneryDrawn);
