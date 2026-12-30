@@ -83,7 +83,7 @@ struct Audio {
     std::thread worker;
     unsigned loaded=0;
     void log(const char *tag,long a,long b=0){
-        if(auto f=std::fopen("ux0:data/YSFlightVita/audio.log","a")){
+        if(auto f=std::fopen("ux0:data/YSFlightVita/audio-b033.log","a")){
             std::fprintf(f,"%s a=%ld b=%ld\n",tag,a,b);std::fclose(f);
         }
     }

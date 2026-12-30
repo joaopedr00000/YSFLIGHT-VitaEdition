@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <vector>
 #include <new>
+#include <cstdio>
 #ifndef YSFLIGHT_FONT_PATH
 #define YSFLIGHT_FONT_PATH "app0:/fonts/DejaVuSans.ttf"
 #endif
@@ -17,7 +18,23 @@ public:
     int lineHeight=0,ascent=0;
     InternalData(){
         if(FT_Init_FreeType(&lib)==0){
-            if(FT_New_Face(lib,YSFLIGHT_FONT_PATH,0,&face)==0) set(16);
+            // Share the immutable font image, keep mutable glyph slots separate.
+            static const auto font=[]{
+                std::vector<FT_Byte> bytes;
+                if(auto f=std::fopen(YSFLIGHT_FONT_PATH,"rb")){
+                    if(!std::fseek(f,0,SEEK_END)){
+                        const auto size=std::ftell(f);
+                        if(size>0 && size<=2*1024*1024 && !std::fseek(f,0,SEEK_SET)){
+                            bytes.resize(size);
+                            if(std::fread(bytes.data(),1,size,f)!=bytes.size())bytes.clear();
+                        }
+                    }
+                    std::fclose(f);
+                }
+                return bytes;
+            }();
+            if((!font.empty() && !FT_New_Memory_Face(lib,font.data(),font.size(),0,&face))
+                || !FT_New_Face(lib,YSFLIGHT_FONT_PATH,0,&face))set(16);
         }
     }
     ~InternalData(){if(face)FT_Done_Face(face);if(lib)FT_Done_FreeType(lib);}

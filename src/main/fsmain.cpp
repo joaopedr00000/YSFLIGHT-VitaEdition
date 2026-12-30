@@ -94,7 +94,7 @@ void VitaLabDraw(FsRunLoop *run){
     {
         const auto mode=run->GetCurrentRunMode();
         if(mode==FsRunLoop::YSRUNMODE_MENU)
-            VitaDiagnostics::Log("MENU_FRAME frames=%llu\n",frames);
+            VitaDiagnostics::Sample("MENU_FRAME frames=%llu\n",frames);
         if(mode==FsRunLoop::YSRUNMODE_FLY_REGULAR){
             auto w=run->GetWorld();
             if(w && w->SimulationIsPrepared()==YSTRUE && w->PlayerPlaneIsReady()==YSTRUE){
@@ -103,8 +103,7 @@ void VitaLabDraw(FsRunLoop *run){
                     const auto &p=a->GetPosition();
                     auto t=w->GetSimulationTime();
                     if(std::isfinite(t)&&std::isfinite(p.x())&&std::isfinite(p.y())&&std::isfinite(p.z()))
-                        VitaDiagnostics::Log("FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\n",frames,t,p.x(),p.y(),p.z());
-                    VitaDiagnostics::Log("VBO_FRAME uploads=%llu draws=%llu vertices=%llu bytes=%llu\n",YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices(),YsVitaVboBytes());
+                        VitaDiagnostics::Sample("FLIGHT_FRAME frames=%llu time=%.6f x=%.3f y=%.3f z=%.3f\nVBO_FRAME uploads=%llu draws=%llu vertices=%llu bytes=%llu\n",frames,t,p.x(),p.y(),p.z(),YsVitaVboUploads(),YsVitaVboDraws(),YsVitaVboVertices(),YsVitaVboBytes());
                 }
             }
         }
@@ -306,7 +305,7 @@ FsLazyWindowApplication::FsLazyWindowApplication()
 		printf("Initialization Counter %d\n",initializationCounter);
 #ifdef YSFLIGHT_VITA_NATIVE
         static int lastInit=-1;
-        if(lastInit!=initializationCounter){lastInit=initializationCounter;VitaDiagnostics::Log("INIT stage=%d\n",lastInit);}
+        if(lastInit!=initializationCounter){lastInit=initializationCounter;VitaDiagnostics::Sample("INIT stage=%d ms=%lld\n",lastInit,FsSubSecondTimer());}
 #endif
 		this->StepByStepInitialization();
 	}
@@ -320,7 +319,7 @@ FsLazyWindowApplication::FsLazyWindowApplication()
         if(now-lastHeartbeat>=10000){
             lastHeartbeat=now;
             auto w=runLoopPtr->GetWorld();
-            VitaDiagnostics::Log("HEARTBEAT ms=%lld mode=%d frames=%llu sim=%.6f\n",now,(int)runLoopPtr->GetCurrentRunMode(),YsVitaPresentedFrames(),w?w->GetSimulationTime():0.0);
+            VitaDiagnostics::Sample("HEARTBEAT ms=%lld mode=%d frames=%llu sim=%.6f\n",now,(int)runLoopPtr->GetCurrentRunMode(),YsVitaPresentedFrames(),w?w->GetSimulationTime():0.0);
         }
 #endif
 		if(YSTRUE!=runLoopPtr->RunOneStep())
@@ -384,14 +383,26 @@ printf("Closing-11\n");
 {
 	if(true==initialized)
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+        static bool firstDraw=true;
+        if(firstDraw)VitaDiagnostics::Sample("FIRST_DRAW_BEGIN mode=%d\n",(int)runLoopPtr->GetCurrentRunMode());
+#endif
 		runLoopPtr->Draw();
 #ifdef YSFLIGHT_VITA_NATIVE
+        if(firstDraw){
+            firstDraw=false;
+            VitaDiagnostics::Sample("FIRST_DRAW_END ms=%lld frames=%llu\n",FsSubSecondTimer(),YsVitaPresentedFrames());
+        }
         VitaLabDraw(runLoopPtr.get());
 #endif
 	}
 	else
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+        if(initializationCounter==1)fsConsole.Show();
+#else
 		fsConsole.Show();
+#endif
 	}
 }
 /* virtual */ bool FsLazyWindowApplication::UserWantToCloseProgram(void)
@@ -958,10 +969,14 @@ YSBOOL FsLazyWindowApplication::StepByStepInitialization(void)
 			}
 			else // executionMode=0 i.e., no option is given
 			{
+#ifdef YSFLIGHT_VITA_NATIVE
+                VitaDiagnostics::Sample("BOOT_DIRECT_MENU ms=%lld\n",FsSubSecondTimer());
+#else
 				if(fscp.autoExit!=YSTRUE && YSTRUE==opt.openingDemo)
 				{
 					fsRunLoop.StartOpeningDemo();
 				}
+#endif
 			}
 
 			fsRunLoop.SetAutoExit(fscp.autoExit);

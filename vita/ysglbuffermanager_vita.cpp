@@ -53,7 +53,17 @@ GLenum prim(YsGL::PRIMITIVE_TYPE t){
     }
 }
 unsigned long long uploaded=0,draws=0,vertices=0;
+unsigned long long liveBytes=0,peakBytes=0;
+unsigned liveBuffers=0;
+void unaccount(YsGLBufferManager::ActualBuffer::BufferSet &b){
+    if(b.nVtx>0){
+        liveBytes-=size_t(b.nVtx)*b.stride;
+        --liveBuffers;
+        b.nVtx=0;
+    }
+}
 void release(YsGLBufferManager::ActualBuffer::BufferSet &b){
+    unaccount(b);
     if(b.listIdent)glDeleteBuffers(1,&b.listIdent);
     b.listIdent=0;b.nVtx=0;
 }
@@ -112,8 +122,11 @@ void upload(YsGLBufferManager::ActualBuffer *p,YsGL::PRIMITIVE_TYPE type,const Y
             }
             glBufferData(GL_ARRAY_BUFFER,(GLsizeiptr)bytes,scratch.data(),GL_STATIC_DRAW);
         }
+        unaccount(b);
         b.nVtx=(GLsizei)num;b.mode=drawMode;b.hasNormal=n!=nullptr;b.hasColor=c!=nullptr;
         b.stride=stride*sizeof(GLfloat);b.normalOffset=3*sizeof(GLfloat);b.colorOffset=(3+(n?3:0))*sizeof(GLfloat);
+        liveBytes+=bytes;++liveBuffers;
+        peakBytes=std::max(peakBytes,liveBytes);
         ++uploaded;vertices+=num;uploadBytes+=bytes;
     }
     glBindBuffer(GL_ARRAY_BUFFER,(GLuint)old);
@@ -123,6 +136,9 @@ extern "C" unsigned long long YsVitaVboUploads(){return uploaded;}
 extern "C" unsigned long long YsVitaVboDraws(){return draws;}
 extern "C" unsigned long long YsVitaVboVertices(){return vertices;}
 extern "C" unsigned long long YsVitaVboBytes(){return uploadBytes;}
+extern "C" unsigned YsVitaVboLive(){return liveBuffers;}
+extern "C" unsigned long long YsVitaVboLiveBytes(){return liveBytes;}
+extern "C" unsigned long long YsVitaVboPeakBytes(){return peakBytes;}
 void YsGLBufferManager::ActualBuffer::PrepareDisplayList(YSSIZE_T n){
     auto old=bufSet.GetN();
     for(auto i=n;i<old;++i)release(bufSet[i]);
@@ -171,7 +187,13 @@ void YsGLBufferManager::ActualBuffer::DrawPrimitive() const{
         glDrawArrays(b.mode,0,b.nVtx);++draws;
     }
     glDisableClientState(GL_VERTEX_ARRAY);glDisableClientState(GL_NORMAL_ARRAY);glDisableClientState(GL_COLOR_ARRAY);
-    glBindBuffer(GL_ARRAY_BUFFER,(GLuint)old);
+    // vitaGL keeps the VBO association even after disabling a client array.
+    // A subsequent lit mesh with constant material can consult these slots.
+    glBindBuffer(GL_ARRAY_BUFFER,0);
+    glColorPointer(4,GL_FLOAT,0,nullptr);
+    glNormalPointer(GL_FLOAT,0,nullptr);
+    glVertexPointer(3,GL_FLOAT,0,nullptr);
+    if(old)glBindBuffer(GL_ARRAY_BUFFER,(GLuint)old);
 }
 void YsGLBufferManager::ActualBuffer::DrawPrimitiveVtx(GLenum) const{DrawPrimitive();}
 void YsGLBufferManager::ActualBuffer::DrawPrimitiveVtxNom(GLenum) const{DrawPrimitive();}

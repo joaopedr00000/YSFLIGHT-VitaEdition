@@ -242,7 +242,13 @@ const float FsExplosion::Circle[17*3]=
 			vtxBuf.Add(Circle[i*3+0],0.0f,Circle[i*3+2]);
 		}
 
+#ifdef YSFLIGHT_VITA_NATIVE
+		// The GL1 backend records topology on upload. Both strips meet at
+		// duplicate vertices, forming degenerate connector triangles.
+		bufMan.MakeVtxNom(waterPlumeVboHd,YsGL::TRIANGLE_STRIP,vtxBuf,nomBuf);
+#else
 		bufMan.MakeVtxNom(waterPlumeVboHd,YsGL::TRIANGLES,vtxBuf,nomBuf);
+#endif
 	}
 }
 

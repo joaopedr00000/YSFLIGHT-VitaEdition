@@ -571,9 +571,12 @@ void FsSetCameraPosition(const YsVec3 &pos,const YsAtt3 &att,YSBOOL zClear)
 
 void FsFlushScene(void)
 {
-	// This function is for compabitiliby with Blue Impulse 3DG-SDK only.
-	// Nothing to do here.
+#ifndef YSFLIGHT_VITA_NATIVE
+	// vitaGL's glFlush ends and restarts a GXM scene. The flight passes
+	// share one framebuffer; depth clears are ordered draws in that scene.
+	// vglSwapBuffers submits the completed frame.
 	glFlush();
+#endif
 }
 
 void FsDrawString(int x,int y,const char str[],const YsColor &col)
@@ -847,7 +850,9 @@ void FsDrawTitleBmp(const YsBitmap &bmp,YSBOOL tile)
 		glDrawPixels(bmpWid,bmpHei,GL_RGBA,GL_UNSIGNED_BYTE,bmp.GetRGBABitmapPointer());
 	}
 
+#ifndef YSFLIGHT_VITA_NATIVE
 	glFlush();
+#endif
 #ifdef YSOGLERRORCHECK
 	FsOpenGlShowError("FsDrawTitleBmp Out");
 #endif

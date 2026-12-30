@@ -1869,8 +1869,8 @@ YSBOOL FsRunLoop::RunOneStep(void)
 		YSBOOL res=YSFALSE;
 		const RUNMODE prevRunMode=runModeStack.GetEnd().runMode;
 #ifdef YSFLIGHT_VITA_NATIVE
-        extern void YsVitaSetFlightInput(bool);
-        YsVitaSetFlightInput((prevRunMode==YSRUNMODE_FLY_REGULAR || prevRunMode==YSRUNMODE_FLY_CLIENTMODE || prevRunMode==YSRUNMODE_FLY_SERVERMODE) && simState==FsSimulation::FSSIMSTATE_RUNNING);
+        extern void YsVitaSetFlightInput(bool,bool);
+        YsVitaSetFlightInput((prevRunMode==YSRUNMODE_FLY_REGULAR || prevRunMode==YSRUNMODE_FLY_CLIENTMODE || prevRunMode==YSRUNMODE_FLY_SERVERMODE) && simState==FsSimulation::FSSIMSTATE_RUNNING,prevRunMode==YSRUNMODE_MENU);
 #endif
 
 #ifdef CRASHINVESTIGATION
@@ -2382,7 +2382,12 @@ YSBOOL FsRunLoop::RunMenuOneStep(void)
 
 		if(opt->backPicture==YSTRUE)
 		{
+#ifdef YSFLIGHT_VITA_NATIVE
+            // Keep one title image instead of decoding another PNG every 8 s.
+            if(lastChangePicture==0)
+#else
 			if(lastChangePicture==0 || YsAbs(time(NULL)-lastChangePicture)>8)
+#endif
 			{
 				int retry;
 				titleBmpPtr=NULL;
@@ -2480,7 +2485,12 @@ YSBOOL FsRunLoop::RunMenuOneStep(void)
 			mainCanvas->CharIn(c);
 		}
 
+#ifdef YSFLIGHT_VITA_NATIVE
+        // Active frames already wait for vblank. Yield only on idle menus.
+        if(YSTRUE!=mainCanvas->NeedRedraw() && YSTRUE!=needRedraw)FsSleep(8);
+#else
 		FsSleep(25);
+#endif
 	}
 #ifdef CRASHINVESTIGATION
 	printf("%s %d\n",__FUNCTION__,__LINE__);
@@ -2548,6 +2558,19 @@ void FsRunLoop::DrawMenu(void) const
 		mainCanvas->Show();
 		mainCanvas->SetNeedRedraw(YSFALSE);
 	}
+#ifdef YSFLIGHT_VITA_NATIVE
+    extern bool YsVitaMenuPointer(int &,int &);
+    int px,py;
+    if(YsVitaMenuPointer(px,py)){
+        FsSet2DDrawing();
+        for(int i=-1;i<=1;++i){
+            FsDrawLine(px-9,py+i,px+9,py+i,YsBlack());
+            FsDrawLine(px+i,py-9,px+i,py+9,YsBlack());
+        }
+        FsDrawLine(px-8,py,px+8,py,YsYellow());
+        FsDrawLine(px,py-8,px,py+8,YsYellow());
+    }
+#endif
 	FsSwapBuffers();
 }
 

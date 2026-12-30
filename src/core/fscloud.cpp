@@ -674,6 +674,7 @@ static double sphere_e2_nom[]=
 
 FsSolidCloud::FsSolidCloud() : ltc(1)
 {
+	vboHd=nullptr;
 	ltc.DisablePolygonToCellHashTable();
 	CreateGraphicCache();
 
@@ -686,6 +687,10 @@ FsSolidCloud::~FsSolidCloud()
 
 void FsSolidCloud::Initialize(void)
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+	// A pooled cloud can be reinitialized without running the destructor.
+	DeleteGraphicCache();
+#endif
 	particle.Clear();
 	shl.CleanUp();
 }

@@ -153,8 +153,11 @@ static void FsCheckJoyCaps(void)
 	if(firstJoyRead==YSTRUE)
 	{
 		YsJoyReaderSetUpJoystick(nJoystick,joystick,FsMaxNumJoystick);
-		YsJoyReaderLoadJoystickCalibrationInfo(nJoystick,joystick);
-		firstJoyRead=YSFALSE;
+		if(nJoystick>0)
+		{
+			YsJoyReaderLoadJoystickCalibrationInfo(nJoystick,joystick);
+			firstJoyRead=YSFALSE;
+		}
 	}
 }
 
@@ -194,6 +197,7 @@ YSBOOL FsIsJoystickAxisAvailable(int joyId,int joyAxs)
 
 YSRESULT FsPollJoystick(FsJoystick &joy,int joyId)
 {
+	if(joyId==0)FsCheckJoyCaps();
 	int i;
 	for(i=0; i<FsMaxNumJoyAxis; i++)
 	{

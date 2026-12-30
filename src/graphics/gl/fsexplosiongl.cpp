@@ -13,8 +13,21 @@
 #include <OpenGL/glu.h>
 #endif
 
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "impact.h"
+#include <cmath>
+static void EmitImpact(float x,float y,float z,float nx,float ny,float nz)
+{
+	glNormal3f(nx,ny,nz);
+	glVertex3f(x,y,z);
+}
+#endif
+
 void FsExplosion::Draw(const YsVec3 &viewPos,YSBOOL transparency,YSBOOL useOpenGlDisplayList) const
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+	if(!std::isfinite(pos.x()) || !std::isfinite(pos.y()) || !std::isfinite(pos.z()))return;
+#endif
 	auto &bufMan=YsGLBufferManager::GetSharedBufferManager();
 
 	if(timeRemain>=YsTolerance)
@@ -64,6 +77,23 @@ void FsExplosion::Draw(const YsVec3 &viewPos,YSBOOL transparency,YSBOOL useOpenG
 					glColor4fv(diffuseAmbient);
 				}
 
+#ifdef YSFLIGHT_VITA_NATIVE
+				if(!(r>YsTolerance) || !std::isfinite(r))return;
+				VitaImpact::Mark(flash==YSTRUE && timePassed<=0.05 ? VitaImpact::Flash : VitaImpact::Fire);
+				if(VitaImpact::UseImmediate())
+				{
+					const bool half=pos.y()<=r;
+					const bool inside=transparency==YSTRUE && (viewPos-pos).GetSquareLength()<r*r;
+					glPushMatrix();
+					glTranslated(pos.x(),half ? 0.0 : pos.y(),pos.z());
+					glScaled(r,r,r);
+					glBegin(GL_TRIANGLES);
+					VitaImpact::Fireball(FireBallVtx,half,inside,EmitImpact);
+					glEnd();
+					glPopMatrix();
+					break;
+				}
+#endif
 				if((nullptr==fireballVboHd || YsGLBufferManager::Unit::EMPTY==bufMan.GetBufferUnit(fireballVboHd)->GetState()) ||
 				   (nullptr==halfFireballVboHd || YsGLBufferManager::Unit::EMPTY==bufMan.GetBufferUnit(halfFireballVboHd)->GetState()) ||
 				   (nullptr==reverseFireballVboHd || YsGLBufferManager::Unit::EMPTY==bufMan.GetBufferUnit(reverseFireballVboHd)->GetState()) ||
@@ -121,6 +151,9 @@ void FsExplosion::Draw(const YsVec3 &viewPos,YSBOOL transparency,YSBOOL useOpenG
 			break;
 		case FSEXPLOSION_WATERPLUME:
 			{
+#ifdef YSFLIGHT_VITA_NATIVE
+				if(!(radius>YsTolerance && height>YsTolerance) || !std::isfinite(radius) || !std::isfinite(height))return;
+#endif
 				double t,d,alpha;
 				t=YsSmaller(timePassed,0.6)/0.6;
 
@@ -145,6 +178,20 @@ void FsExplosion::Draw(const YsVec3 &viewPos,YSBOOL transparency,YSBOOL useOpenG
 				diffuseAmbient[2]=1.0F;
 				diffuseAmbient[3]=1.0F;
 
+#ifdef YSFLIGHT_VITA_NATIVE
+				VitaImpact::Mark(VitaImpact::Water);
+				if(VitaImpact::UseImmediate())
+				{
+					for(int side=0; side<2; ++side)
+					{
+						glBegin(GL_TRIANGLE_STRIP);
+						VitaImpact::PlumeSide(Circle,side!=0,EmitImpact);
+						glEnd();
+					}
+					glPopMatrix();
+					break;
+				}
+#endif
 				if(nullptr==waterPlumeVboHd || YsGLBufferManager::Unit::EMPTY==bufMan.GetBufferUnit(waterPlumeVboHd)->GetState())
 				{
 					PrepareWaterPlumeVertexArray();

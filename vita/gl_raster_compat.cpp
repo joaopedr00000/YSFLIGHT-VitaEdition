@@ -72,7 +72,17 @@ void rect(float x,float y,float w,float h){
     glVertex3f(x,y,z);glVertex3f(x+w,y,z);glVertex3f(x+w,y+h,z);
     glVertex3f(x,y,z);glVertex3f(x+w,y+h,z);glVertex3f(x,y+h,z);
 }
-void emitGlyph(const Glyph &g){
+// Six vertices per horizontal run. Bound even a single oversized glyph.
+struct GlyphBatch {
+    unsigned runs=0;
+    void add(float x,float y,int width){
+        if(!runs)glBegin(GL_TRIANGLES);
+        rect(x,y,width,1);
+        if(++runs==256){glEnd();runs=0;}
+    }
+    ~GlyphBatch(){if(runs)glEnd();}
+};
+void emitGlyph(const Glyph &g,GlyphBatch &batch){
     if(!raster.valid)return;
     if(g.w>0&&g.h>0&&!g.bits.empty()){
         {
@@ -83,7 +93,7 @@ void emitGlyph(const Glyph &g){
                     while(x<g.w&&!(g.bits[y*stride+x/8]&(0x80>>(x%8))))++x;
                     int a=x;
                     while(x<g.w&&(g.bits[y*stride+x/8]&(0x80>>(x%8))))++x;
-                    if(x>a)rect(raster.x-g.xo+a,raster.y-g.yo+y,x-a,1);
+                    if(x>a)batch.add(raster.x-g.xo+a,raster.y-g.yo+y,x-a);
                 }
             }
         }
@@ -94,7 +104,8 @@ void drawGlyph(const Glyph &g){
     if(!raster.valid)return;
     Screen state(false);if(!state.valid)return;
     glColor4f(raster.col[0],raster.col[1],raster.col[2],raster.col[3]);
-    glBegin(GL_TRIANGLES);emitGlyph(g);glEnd();
+    GlyphBatch batch;
+    emitGlyph(g,batch);
 }
 bool isVirtual(GLuint id){
     auto it=ranges.upper_bound(id);if(it==ranges.begin())return false;--it;
@@ -201,12 +212,12 @@ void __wrap_glCallLists(GLsizei n,GLenum type,const void *p){
     if(type==GL_UNSIGNED_BYTE && isVirtual(base) && raster.valid){
         Screen state(false);if(!state.valid)return;
         glColor4f(raster.col[0],raster.col[1],raster.col[2],raster.col[3]);
+        GlyphBatch batch;
         for(int i=0;i<n;++i){
             const auto id=base+((const uint8_t*)p)[i];
             auto it=glyphs.find(id);
             if(it==glyphs.end())continue;
-            // One glyph per draw keeps legacy index counts bounded even for large fonts.
-            glBegin(GL_TRIANGLES);emitGlyph(it->second);glEnd();
+            emitGlyph(it->second,batch);
         }
         return;
     }
@@ -233,20 +244,29 @@ void glDrawPixels(GLsizei w,GLsizei h,GLenum format,GLenum type,const GLvoid *pi
         std::fprintf(stderr,"YSFLIGHT raster: unsupported pixel format %u type %u\n",format,type);return;
     }
     int bpp=format==GL_RGBA?4:3;
-    int stride=((unpackRowLength>0?unpackRowLength:w)*bpp+unpackAlignment-1)&~(unpackAlignment-1);
-    if(stride<w*bpp)return;
-    std::vector<unsigned char> rgba((size_t)w*h*4);
+    const uint64_t row=unpackRowLength>0?unpackRowLength:w;
+    const uint64_t stride=(row*bpp+unpackAlignment-1)&~uint64_t(unpackAlignment-1);
+    if(row<uint64_t(w)||stride*h>std::numeric_limits<size_t>::max())return;
+    std::vector<unsigned char> rgba;
     auto src=(const unsigned char*)pixels;
-    for(int y=0;y<h;++y)for(int x=0;x<w;++x){
-        const auto *s=src+(size_t)y*stride+x*bpp;auto *d=rgba.data()+((size_t)y*w+x)*4;
-        d[0]=s[0];d[1]=s[1];d[2]=s[2];d[3]=bpp==4?s[3]:255;
+    if(bpp!=4 || stride!=size_t(w)*4){
+        rgba.resize((size_t)w*h*4);
+        for(int y=0;y<h;++y){
+            const auto *s=src+(size_t)y*(size_t)stride;
+            auto *d=rgba.data()+(size_t)y*w*4;
+            if(bpp==4){std::memcpy(d,s,size_t(w)*4);continue;}
+            for(int x=0;x<w;++x,s+=3,d+=4){
+                d[0]=s[0];d[1]=s[1];d[2]=s[2];d[3]=255;
+            }
+        }
+        src=rgba.data();
     }
     Screen state(true);if(!state.valid)return;
     GLuint tex=0;glGenTextures(1,&tex);if(!tex)return;
     glBindTexture(GL_TEXTURE_2D,tex);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     __real_glPixelStorei(GL_UNPACK_ROW_LENGTH,0);__real_glPixelStorei(GL_UNPACK_ALIGNMENT,1);
-    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,rgba.data());
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,src);
     __real_glPixelStorei(GL_UNPACK_ALIGNMENT,unpackAlignment);__real_glPixelStorei(GL_UNPACK_ROW_LENGTH,unpackRowLength);
     float x=raster.x,y=raster.y,z=-raster.z;
     glBegin(GL_TRIANGLE_FAN);

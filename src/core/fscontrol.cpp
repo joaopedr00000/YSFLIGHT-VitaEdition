@@ -827,7 +827,12 @@ YSBOOL FsFlightControl::SetControlAxis
 		pAxs=pJoy[joyId].axs[joyAxs];
 		axs=joy[joyId].axs[joyAxs];
 
+#ifdef YSFLIGHT_VITA_NATIVE
+        const bool stick=joyId==0 && (fnc==FSAXF_AILERON || fnc==FSAXF_ELEVATOR || fnc==FSAXF_RUDDER);
+        if((stick && axs>=0.0) || YsAbs(pAxs-axs)>YsTolerance)
+#else
 		if(YsAbs(pAxs-axs)>YsTolerance)
+#endif
 		{
 			if(reverse!=defReverse)
 			{

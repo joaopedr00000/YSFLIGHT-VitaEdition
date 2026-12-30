@@ -63,6 +63,13 @@ void FsClouds::CreateGraphicCache(void)
 
 void FsClouds::DeleteGraphicCache(void)
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+	if(nullptr!=vboHd)
+	{
+		YsGLBufferManager::GetSharedBufferManager().Delete(vboHd);
+		vboHd=nullptr;
+	}
+#endif
 }
 
 void FsClouds::Draw(void)
@@ -164,6 +171,13 @@ void FsSolidCloud::CreateGraphicCache(void)
 
 void FsSolidCloud::DeleteGraphicCache(void)
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+	if(nullptr!=vboHd)
+	{
+		YsGLBufferManager::GetSharedBufferManager().Delete(vboHd);
+		vboHd=nullptr;
+	}
+#endif
 }
 
 void FsSolidCloud::Draw(FSENVIRONMENT env,const FsWeather &weather)

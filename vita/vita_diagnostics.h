@@ -6,9 +6,9 @@
 #include <cstdarg>
 #include <cstring>
 namespace VitaDiagnostics {
-constexpr const char *Path="ux0:/data/YSFlightVita/native.log";
-constexpr const char *Previous="ux0:/data/YSFlightVita/native-previous.log";
-inline void Write(const char *line){
+constexpr const char *Path="ux0:/data/YSFlightVita/native-b033.log";
+constexpr const char *Previous="ux0:/data/YSFlightVita/native-b033-previous.log";
+inline void Write(const char *line,bool sync=true){
     const auto len=std::strlen(line);
     SceUID fd=sceIoOpen(Path,SCE_O_WRONLY|SCE_O_CREAT|SCE_O_APPEND,0666);
     if(fd<0){std::fprintf(stderr,"YSFLIGHT LOG open rc=%x\n",(unsigned)fd);return;}
@@ -18,9 +18,16 @@ inline void Write(const char *line){
         if(n<=0){std::fprintf(stderr,"YSFLIGHT LOG write rc=%x\n",(unsigned)n);break;}
         off+=(size_t)n;
     }
-    int rc=sceIoSyncByFd(fd,0);
-    if(rc<0)std::fprintf(stderr,"YSFLIGHT LOG sync rc=%x\n",(unsigned)rc);
+    if(sync){
+        int rc=sceIoSyncByFd(fd,0);
+        if(rc<0)std::fprintf(stderr,"YSFLIGHT LOG sync rc=%x\n",(unsigned)rc);
+    }
     sceIoClose(fd);
+}
+inline void Sample(const char *fmt,...){
+    char buf[1024];va_list args;va_start(args,fmt);
+    std::vsnprintf(buf,sizeof(buf),fmt,args);va_end(args);
+    Write(buf,false);
 }
 inline void Log(const char *fmt,...){
     char buf[1024];va_list args;va_start(args,fmt);
@@ -36,6 +43,6 @@ inline void Start(){
         sceIoRemove(Previous);
         if(sceIoRename(Path,Previous)<0)Log("LOG_ROTATE_FAILED: preserving existing session\n");
     }
-    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND native_io_sync B023\n");
+    Log("YSFLIGHT ORIGINAL ARM START\nLOG_BACKEND critical_sync B033 YSFL00033\n");
 }
 }

@@ -1,5 +1,6 @@
 // PS Vita controller backend for the original YsJoyReader interface.
 #include "../ysjoyreader.h"
+#include "pad_history.h"
 #include <psp2/ctrl.h>
 #include <psp2/io/stat.h>
 #include <cstring>
@@ -46,14 +47,21 @@ int YsJoyReader::SetUp(int id,const SetUpInfo &)
 }
 void YsJoyReader::Read()
 {
-    SceCtrlData pad={};
-    if(sceCtrlPeekBufferPositive(0,&pad,1)<=0)
+    static VitaPadHistory history; // Only the built-in controller (id 0).
+    SceCtrlData samples[17]={};
+    const int n=sceCtrlPeekBufferPositive(0,samples+1,16);
+    const bool fresh=sceCtrlPeekBufferPositive(0,samples,1)>0;
+    if(!fresh && n<=0)
     {
+        history.last=0;
         for(int i=0;i<4;++i) axis[i].value=32768;
         for(auto &b:button) b.value=0;
         hatSwitch[0].value=0;
         return;
     }
+    // The single read follows the same path as the working menu. History
+    // supplies missed edges only; never take older analog values over live.
+    const auto pad=fresh?history.read(samples,1+(n>0?n:0)):history.read(samples+1,n);
     const unsigned raw[]={pad.lx,pad.ly,pad.rx,pad.ry};
     for(int i=0;i<4;++i) axis[i].value=axisValue(raw[i]);
     for(unsigned i=0;i<sizeof(masks)/sizeof(masks[0]);++i) button[i].value=!!(pad.buttons&masks[i]);

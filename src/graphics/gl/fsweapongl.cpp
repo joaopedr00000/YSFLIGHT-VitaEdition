@@ -1,5 +1,9 @@
 #include <ysclass.h>
 #include "fs.h"
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "impact.h"
+#include <cmath>
+#endif
 
 #ifndef __APPLE__
 #include <GL/gl.h>
@@ -29,6 +33,10 @@ void FsWeaponSmokeTrail::Draw(const YsVec3 &pos,const YsAtt3 &att,YSBOOL transpa
 
 	for(int i=0; i<4; ++i)
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+		const auto count=vtxBuf[i].GetN();
+		if(count<3 || count!=nomBuf[i].GetN() || count!=colBuf[i].GetN())continue;
+#endif
 		glBegin(GL_TRIANGLE_STRIP);
 
 		for(YSSIZE_T j=0; j<vtxBuf[i].size(); ++j)
@@ -60,6 +68,12 @@ void FsWeapon::Draw(
 		else switch(type)
 		{
 		case FSWEAPON_GUN:
+#ifdef YSFLIGHT_VITA_NATIVE
+			if(!(velocity>YsTolerance) || !std::isfinite(velocity) ||
+			   !std::isfinite(pos.x()) || !std::isfinite(pos.y()) || !std::isfinite(pos.z()) ||
+			   !std::isfinite(vec.x()) || !std::isfinite(vec.y()) || !std::isfinite(vec.z()))break;
+			VitaImpact::Mark(VitaImpact::Tracer);
+#endif
 			glDisable(GL_LIGHTING);
 
 			glBegin(GL_LINES);

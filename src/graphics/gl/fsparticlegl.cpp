@@ -27,6 +27,9 @@
 
 #include "fstexturemanager.h"
 #include "fsparticle.h"
+#ifdef YSFLIGHT_VITA_NATIVE
+#include "impact.h"
+#endif
 
 
 // extern unsigned int fsParticleTex;
@@ -92,6 +95,13 @@ static YSBOOL FsPointSpriteIsAvailable(void)
 
 void FsParticleStore::Draw(const class YsGLParticleManager &partMan) const
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+	const auto count=partMan.triVtxBuf.GetN();
+	if(count<3 || count%3!=0 || count!=partMan.triColBuf.GetN() || count!=partMan.triTexCoordBuf.GetN())
+	{
+		return;
+	}
+#endif
 	glDisable(GL_LIGHTING);
 	glDisable(GL_CULL_FACE);
 
@@ -107,6 +117,34 @@ void FsParticleStore::Draw(const class YsGLParticleManager &partMan) const
 		texUnitPtr->Bind(0);
 	}
 	{
+#ifdef YSFLIGHT_VITA_NATIVE
+		// Use the engine's packed arrays instead of expanding every sprite in
+		// the shared immediate-mode pool. Each batch starts at index zero.
+		VitaImpact::Mark(VitaImpact::Particles);
+		GLint previous=0;
+		glGetIntegerv(GL_ARRAY_BUFFER_BINDING,&previous);
+		glBindBuffer(GL_ARRAY_BUFFER,0);
+		glEnable(GL_TEXTURE_2D);
+		glEnableClientState(GL_VERTEX_ARRAY);
+		glEnableClientState(GL_COLOR_ARRAY);
+		glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+		constexpr YSSIZE_T batch=12288;
+		for(YSSIZE_T start=0; start<count; start+=batch)
+		{
+			glVertexPointer(3,GL_FLOAT,0,partMan.triVtxBuf.data()+start*3);
+			glColorPointer(4,GL_FLOAT,0,partMan.triColBuf.data()+start*4);
+			glTexCoordPointer(2,GL_FLOAT,0,partMan.triTexCoordBuf.data()+start*2);
+			glDrawArrays(GL_TRIANGLES,0,(GLsizei)YsSmaller<YSSIZE_T>(batch,count-start));
+		}
+		glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+		glDisableClientState(GL_COLOR_ARRAY);
+		glDisableClientState(GL_VERTEX_ARRAY);
+		glVertexPointer(3,GL_FLOAT,0,nullptr);
+		glColorPointer(4,GL_FLOAT,0,nullptr);
+		glTexCoordPointer(2,GL_FLOAT,0,nullptr);
+		glBindBuffer(GL_ARRAY_BUFFER,(GLuint)previous);
+		glDisable(GL_TEXTURE_2D);
+#else
 		glEnable(GL_TEXTURE);
 		glEnable(GL_TEXTURE_2D);
 
@@ -121,6 +159,7 @@ void FsParticleStore::Draw(const class YsGLParticleManager &partMan) const
 
 		glDisable(GL_TEXTURE_2D);
 		glDisable(GL_TEXTURE);
+#endif
 	}
 
 	glEnable(GL_CULL_FACE);

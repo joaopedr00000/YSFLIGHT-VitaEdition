@@ -1,5 +1,7 @@
 #ifdef YSFLIGHT_VITA_NATIVE
 #include "vita_diagnostics.h"
+#include "takeoff.h"
+#include <psp2/ctrl.h>
 #endif
 #include <ysclass.h>
 #include <ysunitconv.h>
@@ -8,8 +10,8 @@
 #include <assert.h>
 #ifdef YSFLIGHT_VITA_NATIVE
 #include <cstdio>
-#include <array>
-namespace { void VitaSimTrace(const char *tag,double value){VitaDiagnostics::Log("SIM_PHASE %s value=%.6f\n",tag,value);} }
+extern unsigned long long YsVitaPresentedFrames();
+namespace { void VitaSimTrace(const char *tag,double value){VitaDiagnostics::Sample("SIM_PHASE %s value=%.6f\n",tag,value);} }
 #endif
 
 #include <ysglparticlemanager.h>
@@ -1600,7 +1602,29 @@ YSBOOL FsSimulation::NeedNoJoystickWarningDialog(void)
 
 YSRESULT FsSimulation::CheckJoystickAssignmentAndFixIfNecessary(void)
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+    const auto loaded=ctlAssign.Load(FsGetControlAssignFile());
+    int pad=-1,axis=-1;
+    YSBOOL reverse=YSFALSE;
+    bool usable=loaded==YSOK;
+    for(auto fn : {FSAXF_AILERON,FSAXF_ELEVATOR}){
+        if(YSOK!=ctlAssign.FindAxisByFunction(pad,axis,reverse,fn) ||
+           pad!=0 || axis<0 || axis>=4)usable=false;
+    }
+    bool anyButton=false;
+    for(int i=0;i<12;++i){
+        if(i!=6 && ctlAssign.TranslateTrigger(0,i)!=FSBTF_NULL)anyButton=true;
+    }
+    if(!usable || !anyButton){
+        ctlAssign.SetDefaultGamePad(0);
+        ctlAssign.BuildMapping();
+    }
+    VitaDiagnostics::Sample("CONTROL profile=%s pad0=%d cross=%d right=%d\n",
+        usable && anyButton?"saved-v2":"native",int(FsIsJoystickAxisAvailable(0,0)),
+        int(ctlAssign.TranslateTrigger(0,0)),int(ctlAssign.TranslateTrigger(0,10)));
+#else
 	ctlAssign.Load(FsGetControlAssignFile());
+#endif
 	if(YSOK!=userInput.VerifyAndFixJoystickAxisAssignment(ctlAssign))
 	{
 		return YSERR;
@@ -2549,11 +2573,13 @@ void FsSimulation::SimulateOneStep(
 #ifdef YSFLIGHT_VITA_NATIVE
         static unsigned steps=0;
         const bool trace=++steps<=3;
-        if(trace)VitaSimTrace("parallel_begin",passedTime);
-        const std::array<std::function<void()>,3> taskArray={{
-            [this]{SimCacheFieldElevation();},[this]{SimCacheRectRegion();},[this]{SimComputeAirToObjCollision();}}};
-        threadPool.Run(taskArray.size(),taskArray.data());
-        if(trace)VitaSimTrace("parallel_end",passedTime);
+        // Keep the runway ordering through wheel lift, flight and touchdown.
+        // Do not start a worker pool on the first airborne update.
+        if(trace)VitaSimTrace("serial_begin",passedTime);
+        SimCacheFieldElevation();
+        SimCacheRectRegion();
+        SimComputeAirToObjCollision();
+        if(trace)VitaSimTrace("serial_end",passedTime);
 #else
 		std::vector <std::function <void()> > taskArray;
 		taskArray.push_back(std::bind(&FsSimulation::SimCacheFieldElevation,this));
@@ -2565,6 +2591,9 @@ void FsSimulation::SimulateOneStep(
 #endif
 
 		SimProcessCollisionAndTerrain(passedTime);
+#ifdef YSFLIGHT_VITA_NATIVE
+        if(trace)VitaSimTrace("terrain_end",passedTime);
+#endif
 
 		const double stepTime=0.025;
 		while(deltaTime>YsTolerance)
@@ -2582,6 +2611,9 @@ void FsSimulation::SimulateOneStep(
 			printf("S1\n");
 		#endif
 			SimMove(dt);
+#ifdef YSFLIGHT_VITA_NATIVE
+            if(trace)VitaSimTrace("move_end",dt);
+#endif
 
 		#ifdef CRASHINVESTIGATION
 			printf("S2\n");
@@ -2822,6 +2854,10 @@ YSBOOL FsSimulation::NeedRedraw(void) const
 }
 void FsSimulation::DrawInNormalSimulationMode(FsSimulation::FSSIMULATIONSTATE simState,YSBOOL demoMode,YSBOOL showTimer,YSBOOL showTimeMarker) const
 {
+#ifdef YSFLIGHT_VITA_NATIVE
+    static VitaTakeoff::FlightTrace flightTrace;
+    if(simState!=FSSIMSTATE_RUNNING)flightTrace={};
+#endif
 	switch(simState)
 	{
 	case FSSIMSTATE_CENTERJOYSTICK:
@@ -2831,8 +2867,21 @@ void FsSimulation::DrawInNormalSimulationMode(FsSimulation::FSSIMULATIONSTATE si
 		FsClearScreenAndZBuffer(YsBlue());
 		break;
 	case FSSIMSTATE_RUNNING:
+	{
+#ifdef YSFLIGHT_VITA_NATIVE
+        const auto air=GetPlayerAirplane();
+        const bool report=flightTrace.Report(air && air->Prop().IsOnGround()==YSFALSE,currentTime);
+        if(report)VitaDiagnostics::Sample("AIR_DRAW sim=%.3f y_m=%.2f speed_ms=%.2f throttle=%.2f\n",
+            currentTime,air->GetPosition().y(),air->Prop().GetVelocity(),air->Prop().GetThrottle());
+        if(currentTime<0.12)VitaSimTrace("full_draw_begin",currentTime);
+#endif
 		SimDrawAllScreen(demoMode,showTimer,showTimeMarker);
+#ifdef YSFLIGHT_VITA_NATIVE
+        if(report)VitaDiagnostics::Sample("AIR_PRESENT sim=%.3f frames=%llu\n",currentTime,YsVitaPresentedFrames());
+        if(currentTime<0.12)VitaSimTrace("full_draw_end",currentTime);
+#endif
 		break;
+	}
 	case FSSIMSTATE_CHECKCONTINUE:
 		CheckContinueDraw();
 		break;
@@ -4730,6 +4779,17 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 		{
 			FsPollJoystick(joy[i],i);
 		}
+#ifdef YSFLIGHT_VITA_NATIVE
+        static long long nextStickReport=0;
+        const auto sampleTime=FsSubSecondTimer();
+        if(sampleTime>=nextStickReport){
+            nextStickReport=sampleTime+2000;
+            unsigned mask=0;
+            for(int j=0;j<12;++j)if(joy[0].trg[j]==YSTRUE)mask|=1u<<j;
+            VitaDiagnostics::Sample("STICKS sim=%.3f lx=%.3f ly=%.3f rx=%.3f ry=%.3f triggers=%x\n",
+                currentTime,joy[0].axs[0],joy[0].axs[1],joy[0].axs[2],joy[0].axs[3],mask);
+        }
+#endif
 		// 2014/11/27 Prevent mouse button firing a weapon when the cursor is on a in-flight dialog.
 		if(NULL!=inFltDlg && YSTRUE==inFltDlg->IsMouseOnDialog(mx,my))
 		{
@@ -4829,6 +4889,48 @@ void FsSimulation::SimControlByUser(const double &dt,FSUSERCONTROL userControl)
 		ctlAssign.CheckIgnoredKeyRelease();
 		userInput.ReadControl(ctlAssign,pJoy,joy);
 		userInput.Move(ctlAssign,joy,dt);
+#ifdef YSFLIGHT_VITA_NATIVE
+        if(playerPlane && userControl==FSUSC_ENABLE && !playerPlane->GetAutopilot() &&
+           playerPlane->isPlayingRecord!=YSTRUE && playerPlane->Prop().IsOnGround()==YSTRUE){
+            // Also sample the live pad at application time. Respect remapped
+            // controls and give the physical brake priority over acceleration.
+            SceCtrlData raw{};
+            const int rc=sceCtrlPeekBufferPositive(0,&raw,1);
+            const auto live=[&](int button,unsigned mask,FSBUTTONFUNCTION fn){
+                return rc>0 && (raw.buttons&mask) && ctlAssign.TranslateTrigger(0,button)==fn;
+            };
+            const bool maximum=ctlAssign.IsButtonPressed(FSBTF_THROTTLEMAX,joy)==YSTRUE ||
+                live(0,SCE_CTRL_CROSS,FSBTF_THROTTLEMAX);
+            const bool idle=ctlAssign.IsButtonPressed(FSBTF_THROTTLEIDLE,joy)==YSTRUE ||
+                live(1,SCE_CTRL_CIRCLE,FSBTF_THROTTLEIDLE);
+            const bool brake=ctlAssign.IsButtonPressed(FSBTF_BRAKEHOLD,joy)==YSTRUE ||
+                live(2,SCE_CTRL_SQUARE,FSBTF_BRAKEHOLD);
+            if(VitaTakeoff::RequestMax(maximum,idle))
+                userInput.ProcessButtonFunction(currentTime,playerObj,FSBTF_THROTTLEMAX);
+            if(idle)userInput.ProcessButtonFunction(currentTime,playerObj,FSBTF_THROTTLEIDLE);
+            if(brake)userInput.ctlBrake=1.0;
+            int id,trg;
+            YSBOOL rev;
+            if(ctlAssign.FindTriggerByFunction(id,trg,FSBTF_BRAKEHOLD)==YSOK && id==0 &&
+               VitaTakeoff::ReleaseBrake(userInput.ctlThrottle,
+                   brake,
+                   ctlAssign.FindTriggerByFunction(id,trg,FSBTF_BRAKEONOFF)==YSOK ||
+                   ctlAssign.FindTriggerByFunction(id,trg,FSBTF_SPOILERBRAKE)==YSOK,
+                   ctlAssign.FindAxisByFunction(id,trg,rev,FSAXF_BRAKE)==YSOK ||
+                   ctlAssign.FindAxisByFunction(id,trg,rev,FSAXF_SPOILERBRAKE)==YSOK)){
+                userInput.ctlBrake=0.0;
+            }
+            static long long lastReport=-2000;
+            const auto now=FsSubSecondTimer();
+            static unsigned lastButtons=0;
+            if(now-lastReport>=2000 || (lastButtons!=raw.buttons && now-lastReport>=150)){
+                lastReport=now;
+                lastButtons=raw.buttons;
+                VitaDiagnostics::Sample("TAKEOFF sim=%.3f rc=%d buttons=%x ly=%d max=%d throttle=%.2f actual=%.2f brake=%.2f elevator=%.2f speed_ms=%.2f\n",
+                    currentTime,rc,unsigned(raw.buttons),int(raw.ly),int(maximum),userInput.ctlThrottle,playerPlane->Prop().GetThrottle(),userInput.ctlBrake,userInput.ctlElevator,playerPlane->Prop().GetVelocity());
+            }
+        }
+#endif
 		ctlAssign.checkKeyHolding=YSTRUE;                  // 2005/03/31
 
 #ifdef CRASHINVESTIGATION_SIMCONTROLBYUSER
@@ -5252,6 +5354,13 @@ void FsSimulation::SimProcessJoystickTrigger(const FsJoystick joy[],FSUSERCONTRO
 			{
 				FSBUTTONFUNCTION fnc;
 				fnc=ctlAssign.TranslateTrigger(i,j);
+#ifdef YSFLIGHT_VITA_NATIVE
+                static unsigned logged=0;
+                if(i==0 && logged<24){
+                    ++logged;
+                    VitaDiagnostics::Sample("PAD_PRESS button=%d action=%d\n",j,int(fnc));
+                }
+#endif
 				SimProcessButtonFunction(fnc,userControl);
 			}
 		}
@@ -6402,6 +6511,9 @@ void FsSimulation::SimDrawAllScreen(YSBOOL demoMode,YSBOOL showTimer,YSBOOL show
 
 	SimDrawGuiDialog();
 
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("swap_begin",currentTime);
+#endif
 	SimDrawFlush(); // <- Swap buffers inside.
 
 #ifdef CRASHINVESTIGATION_S8_LEVEL2
@@ -6435,7 +6547,12 @@ void FsSimulation::SimDrawScreen(
 				seeker->AddSmokeToParticleManager(partMan,currentTime,cfgPtr->smkRemainTime);
 			}
 		}
-		partMan.Sort(actualViewMode.viewPoint,actualViewMode.viewAttitude.GetForwardVector(),threadPool);	
+#ifdef YSFLIGHT_VITA_NATIVE
+        // Even an empty parallel sort queries the pool size, starting workers.
+        partMan.Sort(actualViewMode.viewPoint,actualViewMode.viewAttitude.GetForwardVector());
+#else
+		partMan.Sort(actualViewMode.viewPoint,actualViewMode.viewAttitude.GetForwardVector(),threadPool);
+#endif
 
 		auto &commonTexture=FsCommonTexture::GetCommonTexture();
 		commonTexture.GetParticleSpriteTexture();
@@ -6459,6 +6576,9 @@ void FsSimulation::SimDrawScreen(
 #endif
 
 	SimDrawPrepare(actualViewMode);
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("prepared",currentTime);
+#endif
 
 #ifdef CRASHINVESTIGATION_SIMDRAWSCREEN
 	printf("SIMDRAW-3\n");
@@ -6481,6 +6601,9 @@ void FsSimulation::SimDrawScreen(
 
 	auto projTfmBkg=SimDrawPrepareBackground(actualViewMode);
 	SimDrawBackground(actualViewMode,projTfmBkg);
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("background_end",currentTime);
+#endif
 	if(weather->GetFog()==YSTRUE)
 	{
 		FsFogOff();
@@ -6580,6 +6703,9 @@ void FsSimulation::SimDrawScreen(
 #endif
 
 	SimDrawForeground(actualViewMode,projForeGround,cockpitIndicationSet,demoMode,showTimer,showTimeMarker);
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("cockpit_end",currentTime);
+#endif
 
 #ifdef CRASHINVESTIGATION_SIMDRAWSCREEN
 	printf("SIMDRAW-9\n");
@@ -6766,6 +6892,9 @@ void FsSimulation::SimDrawScreenZBufferSensitive(
 #endif
 
 	SimDrawMap(actualViewMode,proj,0.0,0.0);
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("map_end",currentTime);
+#endif
 
 	// field.DrawProtectPolygon(actualViewMode.viewPoint,actualViewMode.viewAttitude,proj.GetMatrix(),nearZ);
 
@@ -6809,6 +6938,9 @@ void FsSimulation::SimDrawScreenZBufferSensitive(
 
 	YsScenery::numSceneryDrawn=0;
 	SimDrawField(actualViewMode,proj);
+#ifdef YSFLIGHT_VITA_NATIVE
+    if(currentTime<0.12)VitaSimTrace("field_end",currentTime);
+#endif
 	// printf("# Scn Drawn=%d\n",YsScenery::numSceneryDrawn);
 	// printf("View Point=%s\n",viewPoint.Txt());
 	// printf("nearZ=%.2lf  farZ=%.2lf  tanFov=%.2lf\n",nearZ,farZ,tanFov);
@@ -12358,6 +12490,14 @@ double FsSimulation::PassedTime(void)  // <- This function must wait at least 0.
 
 	lastTime=clk;
 
+#ifdef YSFLIGHT_VITA_NATIVE
+    // Bound catch-up after loading or resume to two 25 ms steps.
+    if(passed>0.050){
+        static unsigned reports=0;
+        if(reports++<3)VitaDiagnostics::Sample("CLOCK_CLAMP seconds=%.3f\n",passed);
+        passed=0.050;
+    }
+#endif
 	return passed;
 }
 

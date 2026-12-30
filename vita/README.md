@@ -1,5 +1,49 @@
 # YSFLIGHT Vita Edition — bring-up laboratory
 
+## B033 — runway to flight
+
+Separate title YSFL00033. The B032 log stopped after the first two worker batches at liftoff. On Vita, keep elevation, region, collision and particle calculations on the calling thread throughout flight. Original physics steps, graphics and controls retained. In ux0:data/YSFlightVita/native-b033.log compare AIR_DRAW and AIR_PRESENT with the presented frame count. Audio: audio-b033.log. Hardware stability and frame rate pending verification.
+
+## B032 — gun and impact rendering
+
+Separate title YSFL00032. B031's relocated return address resolves to vglSwapBuffers after sceGxmDisplayQueueAddEntry. Both B030 and B031 logs stopped about 1.1 simulation seconds after the first R press. The specific GPU command remains unknown. Clear stale client pointers, draw impact meshes directly within a per-frame budget, and correct the water strip topology on the VBO path. No system dialog is active at swap.
+
+In ux0:data/YSFlightVita/native-b032.log compare FX_SUBMIT and FX_COMPLETE for the first frame of each effect. Hex flags: 1 tracer, 2 flash, 4 fireball, 8 water, 10 particles. The first occurrence of each flag uses a post-swap GPU fence. Audio: audio-b032.log. Hardware test pending.
+
+## B031 — full graphics, GPU stability test
+
+Separate title YSFL00031. B030 stopped in vitaGL scene_reset via glFlush at 0x810bc8e2 in SimDrawAircraftInterior. This locates the CPU wait, not necessarily the offending GPU command. Remove redundant intermediate scene restarts, reserve more command space, draw packed particle batches, and release cloud buffers at reset/destruction. VBO counters measure live logical allocations, excluding driver overhead and deferred frees. Compare menu_entry after several flights in ux0:data/YSFlightVita/native-b031.log. Audio diagnostics: audio-b031.log. Hardware test pending.
+
+## B030 — runway test
+
+Separate title YSFL00030, shared configuration. Logs: ux0:data/YSFlightVita/native-b030.log and audio-b030.log. Full renderer, sequential ground queries and live throttle/brake sampling. Physical validation pending.
+
+## B029 — original full scene
+
+All flights use SimDrawAllScreen again. No marker file is needed. During manual ground roll, a held maximum throttle command is honored even across initialization. With the native hold-only brake scheme, power releases a residual brake unless the brake button is held. Ground particle sorting uses the original serial sorter. Hardware testing pending.
+
+## B028 — historical physical PS Vita free-flight test
+
+Default regular flight uses a coarse terrain mesh and runway regions, simplified instruments and the original flight simulation. Buildings, obstacles, effects and combat are not visualized in this test; collisions still apply. Use a runway start in clear weather. Create ux0:data/YSFlightVita/full-scene.txt before starting to restore the original rendering path. Remove it to return to simplified flight.
+
+## B027 — physical PS Vita test build
+
+Initialize pad 0 on first poll and retry failed initialization. Recover native controls in memory if the saved flight profile lacks stick roll/pitch or any usable Vita buttons. The first 24 flight button edges are reported as PAD_PRESS.
+
+## B026 — physical PS Vita test build
+
+Menu: left stick moves the yellow cursor, Cross clicks or drags, Circle sends Escape, Triangle Enter, Square Space, L/R Shift-Tab/Tab, D-pad arrow keys. Touch remains available. Flight assignments are separate. Check INPUT and CONTROL in native.log.
+
+## B025 — physical PS Vita test build
+
+Default launch goes straight to the menu, skipping the opening demo. One startup console frame, one shared font image, static menu background, no fixed 25 ms sleep on active menus. Wall-clock updates are capped at 50 ms, so flight can slow down below 20 FPS. Check INIT timestamps, BOOT_DIRECT_MENU, FIRST_DRAW_END and MENU_FRAME, then PACING during regular flight. No physical performance result yet.
+
+## B024 — physical PS Vita test build
+
+Same title ID as B023 (YSFL00001). Back up the previous installation and data before updating. Periodic samples skip explicit storage sync; the last samples can be lost on a crash. Startup and simulation markers still request sync.
+
+Compare B023 and B024 on the same Vita, clocks, aircraft and scenery. Start cold, fly for five minutes, return to menu and repeat. Copy ux0:data/YSFlightVita/native.log before restarting. Run `python3 vita/pacing.py native.log` on B024. Compare steady flight separately from loading and suspend/resume. Each PACING window measures intervals between completed swaps; swap_max_us includes VSync. over100 is a subset of over50. Hardware results pending.
+
 ## B023 — physical PS Vita test build
 
 The vita/bringup workflow packages YSFLIGHT-Vita-B023-internal.vpk and its SHA-256 checksum in YSFLIGHT-B023-PSVITA. Hardware testing is pending. Verify cold launch, menu touch, a flight, return to menu and a second flight. Check ux0:data/YSFlightVita/native.log and native-previous.log after a crash. Frame samples are five seconds apart and heartbeat and memory samples ten seconds apart. Compare performance on the same aircraft and scenery as B022.
